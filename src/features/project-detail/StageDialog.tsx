@@ -68,7 +68,7 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
   const label = 'block space-y-1 text-sm'
 
   return (
-    <Dialog title={canEdit ? 'Detalhes da etapa' : stage.nome} onClose={onClose} wide>
+    <Dialog title={canEdit ? 'Editar etapa' : stage.nome} onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-4">
         <fieldset disabled={!canEdit} className="grid gap-3 sm:grid-cols-[1fr_13rem]">
           <label className={label}><span>Nome da etapa *</span>

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowLeft, ArrowRight, CalendarDays, Clock, GripVertical, ImageIcon, Layers, Lock, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Clock, GripVertical, ImageIcon, Layers, Lock, Pencil, Plus } from 'lucide-react'
 import clsx from 'clsx'
 import { AvatarStack } from '@/components/ui/AvatarStack'
 import { StatusTag } from '@/components/ui/StatusTag'
@@ -13,6 +13,7 @@ import { useProfileMap } from '@/hooks/useProfileMap'
 import { useStageOwners } from '@/features/projects/api'
 import { useAttachments, useStageMutations, useStages } from './api'
 import { StageDialog } from './StageDialog'
+import { StageView } from './StageView'
 import type { EtapaStatus, Stage } from '@/types/database.types'
 
 /** Envolve o card para poder arrastá-lo e reordenar as etapas. */
@@ -38,7 +39,8 @@ export function StageBoard({ projectId }: { projectId: string }) {
   const [filter, setFilter] = useState<EtapaStatus | 'todas'>('todas')
   const [adding, setAdding] = useState<string | null>(null)
   const [newStatus, setNewStatus] = useState<EtapaStatus>('planejamento')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null) // apresentação (só leitura)
+  const [editId, setEditId] = useState<string | null>(null) // formulário de edição
 
   // sempre na ordem da posição (assim o card já muda de lugar na hora ao arrastar)
   const stages = useMemo(() => [...(stagesQ.data ?? [])].sort((a, b) => a.posicao - b.posicao), [stagesQ.data])
@@ -56,6 +58,7 @@ export function StageBoard({ projectId }: { projectId: string }) {
   )
   const visible = filter === 'todas' ? stages : stages.filter((s) => s.status === filter)
   const open = stages.find((s) => s.id === openId)
+  const editing = stages.find((s) => s.id === editId)
 
   function onDragEnd({ active, over }: DragEndEvent) {
     justDragged.current = true
@@ -138,6 +141,11 @@ export function StageBoard({ projectId }: { projectId: string }) {
                   <StatusTag value={s.status} onChange={canEdit ? (status) => update.mutate({ id: s.id, patch: { status } }) : undefined} />
                   <span className="flex items-center gap-1 font-mono text-[11px] text-slate-400">
                     {canDrag && <GripVertical size={14} className="opacity-0 transition group-hover:opacity-100" aria-hidden="true" />}#{idx + 1}
+                    {canEdit && (
+                      <button type="button" className="btn-ghost ml-1 p-1.5 text-slate-500 hover:text-brand" aria-label={`Editar etapa ${s.nome}`} title="Editar etapa"
+                        onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+                        onClick={(e) => { e.stopPropagation(); setEditId(s.id) }}><Pencil size={14} /></button>
+                    )}
                   </span>
                 </div>
                 {(s.bloqueada || (s.risco && s.status !== 'concluido')) && (
@@ -189,7 +197,8 @@ export function StageBoard({ projectId }: { projectId: string }) {
         </DndContext>
       )}
 
-      {open && <StageDialog key={open.id} stage={open} projectId={projectId} onClose={() => setOpenId(null)} />}
+      {open && <StageView key={open.id} stage={open} projectId={projectId} number={stages.findIndex((x) => x.id === open.id) + 1} onClose={() => setOpenId(null)} />}
+      {editing && <StageDialog key={editing.id} stage={editing} projectId={projectId} onClose={() => setEditId(null)} />}
     </section>
   )
 }

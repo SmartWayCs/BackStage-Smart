@@ -27,7 +27,7 @@ Alias `@/` aponta para `src/`.
 - `supabase/migrations/0001–0018` em ordem; `supabase/setup_completo.sql` = tudo junto
 - Edge Functions (publicar com **Verify JWT desligado**, elas validam por conta própria):
   - `admin-users`: cria/edita/redefine senha (usa service role; só admin)
-  - `integration-api`: `POST /functions/v1/integration-api` com `x-api-key: bsk_…` e `{ "action": ... }` — `list_projects, list_stages, create_project, create_stage, update_stage, create_request`. Só o hash SHA-256 da chave fica no banco (`api_tokens`).
+  - `integration-api`: `POST /functions/v1/integration-api` com `x-api-key: bsk_…` e `{ "action": ... }` — `list_projects, list_stages, create_project, create_stage, update_stage, create_request`, e anexos de etapa (imagem, vídeo, PDF até 50 MB) em dois passos: `upload_attachment` (devolve link assinado para PUT) → `confirm_attachment`; mais `list_attachments` e `delete_attachment`. Só o hash SHA-256 da chave fica no banco (`api_tokens`).
 
 ## Convenções
 - Textos de UI, mensagens de erro e nomes de colunas em português.

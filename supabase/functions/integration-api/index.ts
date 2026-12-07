@@ -16,6 +16,8 @@ const PRIORIDADE = ['neutra', 'baixa', 'media', 'alta', 'urgente']
 const URGENCIA = ['baixa', 'media', 'alta', 'urgente']
 const MODO = ['desenvolvimento', 'manutencao']
 const RISCO = ['baixo', 'medio', 'alto']
+// Anexos aceitos pela API: imagem, vídeo e PDF (o bucket limita o tamanho)
+const EXT_ANEXO = /\.(png|jpe?g|gif|webp|mp4|webm|mov|pdf)$/i
 
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
@@ -77,6 +79,13 @@ Deno.serve(async (req) => {
     if (b.bloqueio_motivo !== undefined) f.bloqueio_motivo = str(b.bloqueio_motivo)
     if (b.risco !== undefined) { if (b.risco !== null && !RISCO.includes(b.risco)) return { err: `risco inválido. Use: ${RISCO.join(', ')}` }; f.risco = b.risco }
     return { f }
+  }
+
+  // Acha a etapa e o projeto dela
+  async function stage() {
+    if (!str(b.stage_id)) return { ok: false as const, msg: 'Informe stage_id (veja list_stages).' }
+    const { data } = await db.from('project_stages').select('id, nome, project_id').eq('id', b.stage_id).maybeSingle()
+    return data ? { ok: true as const, s: data } : { ok: false as const, msg: 'Etapa não encontrada.' }
   }
 
   switch (b.action) {
@@ -162,7 +171,60 @@ Deno.serve(async (req) => {
       return json({ ok: true, request: data }, 201)
     }
 
+    case 'upload_attachment': {
+      // 1º passo: devolve um link assinado; o arquivo vai direto para o Storage com PUT nesse link
+      const r = await stage()
+      if (!r.ok) return fail(r.msg)
+      const nome = str(b.nome)
+      if (!nome) return fail('Informe o nome do arquivo (nome), com a extensão.')
+      if (!EXT_ANEXO.test(nome)) return fail('Tipo não aceito. Use imagem (png, jpg, gif, webp), vídeo (mp4, webm, mov) ou PDF.')
+      const safe = nome.replace(/[^\w.\-]+/g, '_')
+      const path = `${r.s.project_id}/etapas/${r.s.id}/${crypto.randomUUID()}-${safe}`
+      const { data, error } = await db.storage.from('attachments').createSignedUploadUrl(path)
+      if (error) return fail(error.message, 500)
+      return json({
+        ok: true, path, upload_url: data.signedUrl,
+        proximo_passo: 'Envie o arquivo com PUT no upload_url (header Content-Type do arquivo) e depois chame confirm_attachment com stage_id, path e nome.',
+      })
+    }
+
+    case 'confirm_attachment': {
+      // 2º passo: confere que o arquivo chegou e liga à etapa
+      const r = await stage()
+      if (!r.ok) return fail(r.msg)
+      const path = str(b.path)
+      const nome = str(b.nome)
+      if (!path || !nome) return fail('Informe path (devolvido por upload_attachment) e nome.')
+      const pasta = `${r.s.project_id}/etapas/${r.s.id}`
+      if (!path.startsWith(pasta + '/')) return fail('Esse path não pertence a essa etapa.')
+      const arquivo = path.slice(pasta.length + 1)
+      const { data: objs, error: e1 } = await db.storage.from('attachments').list(pasta, { search: arquivo, limit: 1 })
+      if (e1) return fail(e1.message, 500)
+      if (!objs?.some((o) => o.name === arquivo)) return fail('Arquivo não encontrado no Storage. Envie com PUT no upload_url antes de confirmar.', 404)
+      const { data, error } = await db.from('attachments')
+        .insert({ project_id: r.s.project_id, stage_id: r.s.id, arquivo_url: path, nome }).select('id, nome, created_at').single()
+      if (error) return fail(error.message, 500)
+      return json({ ok: true, attachment: data }, 201)
+    }
+
+    case 'list_attachments': {
+      const r = await stage()
+      if (!r.ok) return fail(r.msg)
+      const { data, error } = await db.from('attachments').select('id, nome, created_at').eq('stage_id', r.s.id).order('created_at')
+      if (error) return fail(error.message, 500)
+      return json({ ok: true, stage: { id: r.s.id, nome: r.s.nome }, attachments: data })
+    }
+
+    case 'delete_attachment': {
+      if (!str(b.attachment_id)) return fail('Informe attachment_id (veja list_attachments).')
+      const { data, error } = await db.from('attachments').delete().eq('id', b.attachment_id).select('arquivo_url').maybeSingle()
+      if (error) return fail(error.message, 500)
+      if (!data) return fail('Anexo não encontrado.', 404)
+      await db.storage.from('attachments').remove([data.arquivo_url])
+      return json({ ok: true })
+    }
+
     default:
-      return fail('action desconhecida. Use: list_projects, list_stages, create_project, create_stage, update_stage, create_request.')
+      return fail('action desconhecida. Use: list_projects, list_stages, create_project, create_stage, update_stage, create_request, upload_attachment, confirm_attachment, list_attachments, delete_attachment.')
   }
 })

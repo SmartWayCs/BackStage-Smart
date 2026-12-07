@@ -63,7 +63,7 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
     { id: 'prazos', label: 'Prazos e horas', icon: CalendarClock },
     { id: 'bloqueio', label: 'Bloqueio e risco', icon: Lock, badge: bloqueada ? <span className="size-2 rounded-full bg-red-500" aria-label="Bloqueada" /> : undefined },
     { id: 'notas', label: 'Notas', icon: NotebookText, badge: notas.trim() ? <span className="size-2 rounded-full bg-brand" aria-label="Tem notas" /> : undefined },
-    { id: 'imagens', label: 'Imagens', icon: ImageIcon, badge: <span className="rounded-full bg-slate-100 px-1.5 text-xs tabular-nums dark:bg-slate-800">{mine.length}</span> },
+    { id: 'imagens', label: 'Imagens e vídeos', icon: ImageIcon, badge: <span className="rounded-full bg-slate-100 px-1.5 text-xs tabular-nums dark:bg-slate-800">{mine.length}</span> },
   ]
   const label = 'block space-y-1 text-sm'
 
@@ -157,10 +157,10 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
           {tab === 'imagens' && (
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm text-slate-500">Prints, fotos ou diagramas que expliquem a etapa (até 10 MB cada).</p>
+                <p className="text-sm text-slate-500">Prints, fotos, vídeos ou diagramas que expliquem a etapa (até 50 MB cada).</p>
                 {canEdit && <UploadButton busy={upload.isPending} onFiles={(files) => files.forEach((f) => upload.mutate(f))} />}
               </div>
-              <Gallery items={mine} canEdit={canEdit} onDelete={(a) => remove.mutate(a)} empty="Nenhuma imagem ainda." />
+              <Gallery items={mine} canEdit={canEdit} onDelete={(a) => remove.mutate(a)} empty="Nenhuma imagem ou vídeo ainda." />
             </section>
           )}
         </div>

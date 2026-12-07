@@ -78,6 +78,7 @@ export function parseHours(s: string) {
 }
 
 export const isImageName = (nome: string) => /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(nome)
+export const isVideoName = (nome: string) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(nome)
 
 export function initials(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')

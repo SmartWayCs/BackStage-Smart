@@ -7,7 +7,7 @@ import { toast } from '@/lib/toast'
 import { timeAgo } from '@/lib/utils'
 import { openAttachment, useAttachmentMutations, useAttachments } from './api'
 
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 50 * 1024 * 1024
 
 export function Attachments({ projectId }: { projectId: string }) {
   const { profile } = useAuth()
@@ -20,7 +20,7 @@ export function Attachments({ projectId }: { projectId: string }) {
 
   function onFiles(files: FileList | null) {
     for (const f of Array.from(files ?? [])) {
-      if (f.size > MAX_BYTES) { toast(`“${f.name}” passa de 10 MB.`); continue }
+      if (f.size > MAX_BYTES) { toast(`“${f.name}” passa de 50 MB.`); continue }
       upload.mutate(f)
     }
     if (input.current) input.current.value = ''
@@ -33,7 +33,7 @@ export function Attachments({ projectId }: { projectId: string }) {
         <div className="mb-3">
           <input ref={input} type="file" multiple hidden onChange={(e) => onFiles(e.target.files)} />
           <button className="btn-ghost border border-dashed border-slate-300 dark:border-slate-700" disabled={upload.isPending} onClick={() => input.current?.click()}>
-            <Upload size={14} />{upload.isPending ? 'Enviando…' : 'Enviar arquivo ou print (até 10 MB)'}
+            <Upload size={14} />{upload.isPending ? 'Enviando…' : 'Enviar arquivo ou print (até 50 MB)'}
           </button>
         </div>
       )}

@@ -90,7 +90,9 @@ Deno.serve(async (req) => {
 
   switch (b.action) {
     case 'list_projects': {
-      const { data, error } = await db.from('projects_with_progress').select('id, nome, modo, prioridade, prazo, etapas_total, etapas_feitas, progresso').order('created_at', { ascending: false })
+      const { data, error } = await db.from('projects_with_progress')
+        .select('id, nome, modo, prioridade, prazo, ' + 'etapas_total, etapas_feitas, progresso')
+        .order('created_at', { ascending: false })
       if (error) return fail(error.message, 500)
       return json({ ok: true, projects: data })
     }
@@ -177,14 +179,18 @@ Deno.serve(async (req) => {
       if (!r.ok) return fail(r.msg)
       const nome = str(b.nome)
       if (!nome) return fail('Informe o nome do arquivo (nome), com a extensão.')
-      if (!EXT_ANEXO.test(nome)) return fail('Tipo não aceito. Use imagem (png, jpg, gif, webp), vídeo (mp4, webm, mov) ou PDF.')
+      if (!EXT_ANEXO.test(nome)) {
+        return fail('Tipo não aceito. Use imagem (png, jpg, gif, webp), ' +
+          'vídeo (mp4, webm, mov) ou PDF.')
+      }
       const safe = nome.replace(/[^\w.\-]+/g, '_')
       const path = `${r.s.project_id}/etapas/${r.s.id}/${crypto.randomUUID()}-${safe}`
       const { data, error } = await db.storage.from('attachments').createSignedUploadUrl(path)
       if (error) return fail(error.message, 500)
       return json({
         ok: true, path, upload_url: data.signedUrl,
-        proximo_passo: 'Envie o arquivo com PUT no upload_url (header Content-Type do arquivo) e depois chame confirm_attachment com stage_id, path e nome.',
+        proximo_passo: 'Envie o arquivo com PUT no upload_url (header Content-Type do arquivo) ' +
+          'e depois chame confirm_attachment com stage_id, path e nome.',
       })
     }
 
@@ -200,7 +206,10 @@ Deno.serve(async (req) => {
       const arquivo = path.slice(pasta.length + 1)
       const { data: objs, error: e1 } = await db.storage.from('attachments').list(pasta, { search: arquivo, limit: 1 })
       if (e1) return fail(e1.message, 500)
-      if (!objs?.some((o) => o.name === arquivo)) return fail('Arquivo não encontrado no Storage. Envie com PUT no upload_url antes de confirmar.', 404)
+      if (!objs?.some((o) => o.name === arquivo)) {
+        return fail('Arquivo não encontrado no Storage. ' +
+          'Envie com PUT no upload_url antes de confirmar.', 404)
+      }
       const { data, error } = await db.from('attachments')
         .insert({ project_id: r.s.project_id, stage_id: r.s.id, arquivo_url: path, nome }).select('id, nome, created_at').single()
       if (error) return fail(error.message, 500)
@@ -225,6 +234,11 @@ Deno.serve(async (req) => {
     }
 
     default:
-      return fail('action desconhecida. Use: list_projects, list_stages, create_project, create_stage, update_stage, create_request, upload_attachment, confirm_attachment, list_attachments, delete_attachment.')
+      return fail(
+        'action desconhecida. Use: list_projects, list_stages, ' +
+        'create_project, create_stage, update_stage, create_request, ' +
+        'upload_attachment, confirm_attachment, ' +
+        'list_attachments, delete_attachment.',
+      )
   }
 })

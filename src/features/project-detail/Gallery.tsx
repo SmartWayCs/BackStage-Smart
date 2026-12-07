@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Trash2, X } from 'lucide-react'
-import { isImageName } from '@/lib/utils'
+import { ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Play, Trash2, X } from 'lucide-react'
+import { isImageName, isVideoName } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { useSignedUrls } from './api'
 import type { Attachment } from '@/types/database.types'
 
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 50 * 1024 * 1024
+const isMedia = (nome: string) => isImageName(nome) || isVideoName(nome)
 
-/** Botão que abre o seletor de arquivos (várias imagens/PDFs de até 10 MB). */
-export function UploadButton({ onFiles, busy, label = 'Adicionar imagens' }: { onFiles: (files: File[]) => void; busy?: boolean; label?: string }) {
+/** Botão que abre o seletor de arquivos (várias imagens, vídeos ou PDFs de até 50 MB). */
+export function UploadButton({ onFiles, busy, label = 'Adicionar imagens ou vídeos' }: { onFiles: (files: File[]) => void; busy?: boolean; label?: string }) {
   const input = useRef<HTMLInputElement>(null)
   function pick(files: FileList | null) {
     const ok: File[] = []
     for (const f of Array.from(files ?? [])) {
-      if (f.size > MAX_BYTES) toast(`“${f.name}” passa de 10 MB.`)
+      if (f.size > MAX_BYTES) toast(`“${f.name}” passa de 50 MB.`)
       else ok.push(f)
     }
     if (ok.length) onFiles(ok)
@@ -22,7 +23,7 @@ export function UploadButton({ onFiles, busy, label = 'Adicionar imagens' }: { o
   }
   return (
     <>
-      <input ref={input} type="file" multiple hidden accept="image/*,application/pdf" onChange={(e) => pick(e.target.files)} />
+      <input ref={input} type="file" multiple hidden accept="image/*,video/*,application/pdf" onChange={(e) => pick(e.target.files)} />
       <button type="button" className="btn-ghost rounded-lg border border-dashed border-slate-300 dark:border-slate-600" disabled={busy} onClick={() => input.current?.click()}>
         <ImagePlus size={14} />{busy ? 'Enviando…' : label}
       </button>
@@ -30,7 +31,7 @@ export function UploadButton({ onFiles, busy, label = 'Adicionar imagens' }: { o
   )
 }
 
-/** Tela cheia para ver a imagem em tamanho grande, com setas para navegar. */
+/** Tela cheia para ver a imagem ou tocar o vídeo, com setas para navegar. */
 function Lightbox({ images, urls, start, onClose }: { images: Attachment[]; urls: Record<string, string>; start: number; onClose: () => void }) {
   const [i, setI] = useState(start)
   const go = (d: number) => setI((x) => (x + d + images.length) % images.length)
@@ -46,14 +47,17 @@ function Lightbox({ images, urls, start, onClose }: { images: Attachment[]; urls
   const cur = images[i]!
   const url = urls[cur.arquivo_url]
   return createPortal(
-    <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-black/85 p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label="Imagem ampliada">
+    <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-black/85 p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label="Mídia ampliada">
       <button className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
       {images.length > 1 && <>
         <button className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onMouseDown={(e) => e.stopPropagation()} onClick={() => go(-1)} aria-label="Anterior"><ChevronLeft size={24} /></button>
         <button className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onMouseDown={(e) => e.stopPropagation()} onClick={() => go(1)} aria-label="Próxima"><ChevronRight size={24} /></button>
       </>}
       <figure className="flex max-h-full max-w-5xl flex-col items-center gap-3" onMouseDown={(e) => e.stopPropagation()}>
-        {url ? <img src={url} alt={cur.nome} className="max-h-[80vh] rounded-lg object-contain shadow-2xl" /> : <div className="skeleton h-64 w-96" />}
+        {!url ? <div className="skeleton h-64 w-96" />
+          : isVideoName(cur.nome)
+            ? <video key={cur.id} src={url} controls autoPlay playsInline className="max-h-[80vh] max-w-full rounded-lg bg-black shadow-2xl" />
+            : <img src={url} alt={cur.nome} className="max-h-[80vh] rounded-lg object-contain shadow-2xl" />}
         <figcaption className="flex items-center gap-3 text-sm text-white/80">
           <span>{cur.nome}</span><span className="tabular-nums text-white/50">{i + 1}/{images.length}</span>
           {url && <a href={url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 hover:text-white"><Download size={14} />Abrir</a>}
@@ -64,12 +68,12 @@ function Lightbox({ images, urls, start, onClose }: { images: Attachment[]; urls
   )
 }
 
-/** Grade de miniaturas (imagens) e chips (outros arquivos). Clique abre a imagem grande. */
+/** Grade de miniaturas (imagens e vídeos) e chips (outros arquivos). Clique abre a mídia grande. */
 export function Gallery({ items, canEdit, onDelete, empty = 'Nenhuma imagem ainda.' }: { items: Attachment[]; canEdit: boolean; onDelete: (a: Attachment) => void; empty?: string }) {
   const urls = useSignedUrls(items.map((a) => a.arquivo_url)).data ?? {}
   const [open, setOpen] = useState<number | null>(null)
-  const images = items.filter((a) => isImageName(a.nome))
-  const files = items.filter((a) => !isImageName(a.nome))
+  const images = items.filter((a) => isMedia(a.nome))
+  const files = items.filter((a) => !isMedia(a.nome))
 
   if (!items.length) return <p className="text-sm text-slate-500">{empty}</p>
   return (
@@ -79,9 +83,13 @@ export function Gallery({ items, canEdit, onDelete, empty = 'Nenhuma imagem aind
           {images.map((a, idx) => (
             <li key={a.id} className="group relative aspect-video overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
               <button type="button" className="size-full" onClick={() => setOpen(idx)} aria-label={`Ampliar ${a.nome}`}>
-                {urls[a.arquivo_url]
-                  ? <img src={urls[a.arquivo_url]} alt={a.nome} loading="lazy" className="size-full object-cover transition duration-300 group-hover:scale-105" />
-                  : <span className="skeleton block size-full" />}
+                {!urls[a.arquivo_url] ? <span className="skeleton block size-full" />
+                  : isVideoName(a.nome)
+                    ? <>
+                        <video src={`${urls[a.arquivo_url]}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover transition duration-300 group-hover:scale-105" />
+                        <span className="absolute inset-0 grid place-items-center"><span className="rounded-full bg-black/60 p-2.5 text-white"><Play size={18} fill="currentColor" /></span></span>
+                      </>
+                    : <img src={urls[a.arquivo_url]} alt={a.nome} loading="lazy" className="size-full object-cover transition duration-300 group-hover:scale-105" />}
               </button>
               {canEdit && (
                 <button type="button" className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-red-600 group-hover:opacity-100" aria-label={`Excluir ${a.nome}`}

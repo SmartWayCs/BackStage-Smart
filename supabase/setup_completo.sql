@@ -318,7 +318,7 @@ create trigger attachments_log after insert on public.attachments
 -- 0005: bucket privado de anexos (limite 10 MB). Path: {project_id}/{uuid}-{nome}
 
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('attachments', 'attachments', false, 10485760)
+values ('attachments', 'attachments', false, 52428800)
 on conflict (id) do nothing;
 
 create policy attachments_read on storage.objects for select to authenticated

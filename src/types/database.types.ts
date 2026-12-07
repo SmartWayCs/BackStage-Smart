@@ -3,7 +3,9 @@
 
 export type UserRole = 'ti' | 'supervisao' | 'admin'
 export type EtapaStatus = 'ideia' | 'planejamento' | 'em_andamento' | 'em_pausa' | 'concluido'
-export type PedidoStatus = 'novo' | 'em_analise' | 'aprovado' | 'recusado' | 'convertido'
+export type PedidoStatus = 'novo' | 'em_analise' | 'aguardando_info' | 'aprovado' | 'recusado' | 'convertido' | 'resolvido' | 'cancelado'
+export type PedidoTipo = 'erro' | 'melhoria' | 'funcionalidade' | 'acesso' | 'duvida' | 'equipamento'
+export type PedidoAfetados = 'so_eu' | 'setor' | 'varios_setores' | 'empresa'
 export type PedidoUrgencia = 'baixa' | 'media' | 'alta' | 'urgente'
 export type ProjetoModo = 'desenvolvimento' | 'manutencao'
 export type RiscoNivel = 'baixo' | 'medio' | 'alto'
@@ -45,7 +47,20 @@ export interface Database {
         id: string; titulo: string; descricao: string | null; setor: string | null; urgencia: PedidoUrgencia
         status: PedidoStatus; solicitante_id: string | null; resposta: string | null; decidido_por: string | null
         decidido_em: string | null; project_id: string | null; prazo: string | null; prazo_hora: string | null; created_at: string
+        numero: number; tipo: PedidoTipo | null; sistema_id: string | null; sistema_outro: string | null
+        para_trabalho: boolean; afetados: PedidoAfetados | null; data_desejada: string | null; passos: string | null
+        resolvido_em: string | null; confirmado_em: string | null
       }, 'titulo' | 'urgencia'>
+      request_comments: Table<{
+        id: string; request_id: string; autor_id: string | null; conteudo: string; created_at: string
+      }, 'request_id'>
+      request_attachments: Table<{
+        id: string; request_id: string; comment_id: string | null; arquivo_url: string; nome: string
+        enviado_por: string | null; created_at: string
+      }, 'request_id' | 'arquivo_url' | 'nome'>
+      request_events: Table<{
+        id: string; request_id: string; usuario_id: string | null; acao: string; detalhes: Json; created_at: string
+      }, 'request_id' | 'acao'>
       stage_members: Table<{
         stage_id: string; user_id: string; created_at: string
       }, 'stage_id' | 'user_id'>
@@ -93,6 +108,7 @@ export interface Database {
       projeto_modo: ProjetoModo
       pedido_status: PedidoStatus
       pedido_urgencia: PedidoUrgencia
+      pedido_tipo: PedidoTipo
     }
     CompositeTypes: Record<string, never>
   }
@@ -101,6 +117,9 @@ export interface Database {
 export type ProjectRow = Database['public']['Views']['projects_with_progress']['Row']
 export type Stage = Database['public']['Tables']['project_stages']['Row']
 export type PedidoRow = Database['public']['Tables']['requests']['Row']
+export type PedidoComentario = Database['public']['Tables']['request_comments']['Row']
+export type PedidoAnexo = Database['public']['Tables']['request_attachments']['Row']
+export type PedidoEvento = Database['public']['Tables']['request_events']['Row']
 export type Idea = Database['public']['Tables']['ideas']['Row']
 export type Comment = Database['public']['Tables']['comments']['Row']
 export type Attachment = Database['public']['Tables']['attachments']['Row']

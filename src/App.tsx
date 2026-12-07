@@ -20,6 +20,7 @@ import { ReportPage } from '@/features/projects/ReportPage'
 import { BoardPage } from '@/features/projects/BoardPage'
 import { CalendarPage } from '@/features/projects/CalendarPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
+import { RequestPage } from '@/features/requests/RequestPage'
 import { TvPage } from '@/features/tv/TvPage'
 import { IntegrationsPage } from '@/features/integrations/IntegrationsPage'
 
@@ -38,6 +39,7 @@ export default function App() {
                 <Route path="quadro" element={<BoardPage />} />
                 <Route path="calendario" element={<CalendarPage />} />
                 <Route path="pedidos" element={<RequestsPage />} />
+                <Route path="pedidos/:id" element={<RequestPage />} />
                 <Route path="minhas-etapas" element={<MyStagesPage />} />
                 <Route path="cronograma" element={<GanttPage />} />
                 <Route path="relatorio" element={<ReportPage />} />

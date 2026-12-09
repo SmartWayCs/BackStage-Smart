@@ -1,4 +1,4 @@
-import type { EtapaStatus, PedidoStatus, Priority, RiscoNivel } from '@/types/database.types'
+import type { EtapaStatus, PedidoAfetados, PedidoStatus, PedidoTipo, Priority, RiscoNivel } from '@/types/database.types'
 
 export const PRIORITY_ORDER: Priority[] = ['neutra', 'baixa', 'media', 'alta', 'urgente']
 export const PRIORITY_LABEL: Record<Priority, string> = {
@@ -46,14 +46,30 @@ export const ETAPA_STATUS_HEX: Record<EtapaStatus, string> = {
 }
 
 /** Situação de um pedido feito à TI. */
-export const PEDIDO_STATUS_ORDER: PedidoStatus[] = ['novo', 'em_analise', 'aprovado', 'convertido', 'recusado']
+export const PEDIDO_STATUS_ORDER: PedidoStatus[] = ['novo', 'em_analise', 'aguardando_info', 'aprovado', 'convertido', 'resolvido', 'recusado', 'cancelado']
 export const PEDIDO_STATUS_LABEL: Record<PedidoStatus, string> = {
-  novo: 'Novo', em_analise: 'Em análise', aprovado: 'Aprovado', recusado: 'Recusado', convertido: 'Virou projeto',
+  novo: 'Novo', em_analise: 'Em análise', aguardando_info: 'Aguardando informação', aprovado: 'Aprovado',
+  recusado: 'Recusado', convertido: 'Virou projeto', resolvido: 'Resolvido', cancelado: 'Cancelado',
 }
 export const PEDIDO_STATUS_CLASS: Record<PedidoStatus, string> = {
   novo: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
   em_analise: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
+  aguardando_info: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
   aprovado: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
   recusado: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300',
   convertido: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300',
+  resolvido: 'bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300',
+  cancelado: 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+}
+/** Pedido que não anda mais (não aceita conversa nem anexos de quem abriu). */
+export const PEDIDO_FECHADO: PedidoStatus[] = ['recusado', 'convertido', 'cancelado']
+
+export const PEDIDO_TIPOS: PedidoTipo[] = ['erro', 'melhoria', 'funcionalidade', 'acesso', 'duvida', 'equipamento']
+export const PEDIDO_TIPO_LABEL: Record<PedidoTipo, string> = {
+  erro: 'Erro / problema', melhoria: 'Melhoria', funcionalidade: 'Funcionalidade nova',
+  acesso: 'Acesso / usuário', duvida: 'Dúvida', equipamento: 'Equipamento',
+}
+export const PEDIDO_AFETADOS: PedidoAfetados[] = ['so_eu', 'setor', 'varios_setores', 'empresa']
+export const PEDIDO_AFETADOS_LABEL: Record<PedidoAfetados, string> = {
+  so_eu: 'Só eu', setor: 'Meu setor', varios_setores: 'Vários setores', empresa: 'A empresa toda',
 }

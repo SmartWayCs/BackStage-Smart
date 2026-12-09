@@ -60,7 +60,10 @@ export function AppLayout() {
   const { profile, signOut } = useAuth()
   const { isAdmin, canEdit } = usePermissions()
   const requests = useRequests()
-  const novos = canEdit ? (requests.data ?? []).filter((r) => r.status === 'novo').length : 0
+  // TI: pedidos novos. Quem pediu: pedidos seus esperando resposta ou confirmação.
+  const novos = (requests.data ?? []).filter((r) => canEdit
+    ? r.status === 'novo'
+    : r.solicitante_id === profile?.id && (r.status === 'aguardando_info' || (r.status === 'resolvido' && !r.confirmado_em))).length
   const { dark, toggle } = useTheme()
   const { pathname } = useLocation()
   useRealtimeSync(true)
@@ -79,7 +82,7 @@ export function AppLayout() {
           <nav className="flex flex-1 flex-wrap gap-1">
             <NavLink to="/" end className={link}>Projetos</NavLink>
             <NavLink to="/quadro" className={link}>Quadro</NavLink>
-            <NavLink to="/pedidos" className={link}>Pedidos{novos > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[11px] font-bold text-navy-950" aria-label={`${novos} novos`}>{novos}</span>}</NavLink>
+            <NavLink to="/pedidos" className={link}>Pedidos{novos > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[11px] font-bold text-navy-950" aria-label={canEdit ? `${novos} novos` : `${novos} esperando você`}>{novos}</span>}</NavLink>
             <NavLink to="/minhas-etapas" className={link}>Minhas etapas</NavLink>
             <NavLink to="/dashboard" className={link}>Dashboard</NavLink>
             <MoreMenu isAdmin={isAdmin} />

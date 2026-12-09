@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Play, Trash2,
 import { isImageName, isVideoName } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { useSignedUrls } from './api'
-import type { Attachment } from '@/types/database.types'
+/** O que a galeria precisa de um anexo: serve para anexos de etapa e de pedido. */
+type Arquivo = { id: string; nome: string; arquivo_url: string }
 
 const MAX_BYTES = 50 * 1024 * 1024
 const isMedia = (nome: string) => isImageName(nome) || isVideoName(nome)
@@ -32,7 +33,7 @@ export function UploadButton({ onFiles, busy, label = 'Adicionar imagens ou víd
 }
 
 /** Tela cheia para ver a imagem ou tocar o vídeo, com setas para navegar. */
-function Lightbox({ images, urls, start, onClose }: { images: Attachment[]; urls: Record<string, string>; start: number; onClose: () => void }) {
+function Lightbox({ images, urls, start, onClose }: { images: Arquivo[]; urls: Record<string, string>; start: number; onClose: () => void }) {
   const [i, setI] = useState(start)
   const go = (d: number) => setI((x) => (x + d + images.length) % images.length)
   useEffect(() => {
@@ -69,17 +70,18 @@ function Lightbox({ images, urls, start, onClose }: { images: Attachment[]; urls
 }
 
 /** Grade de miniaturas (imagens e vídeos) e chips (outros arquivos). Clique abre a mídia grande. */
-export function Gallery({ items, canEdit, onDelete, empty = 'Nenhuma imagem ainda.' }: { items: Attachment[]; canEdit: boolean; onDelete: (a: Attachment) => void; empty?: string }) {
+export function Gallery<T extends Arquivo>({ items, canEdit, onDelete, empty = 'Nenhuma imagem ainda.', compact }: { items: T[]; canEdit: boolean | ((a: T) => boolean); onDelete: (a: T) => void; empty?: string; compact?: boolean }) {
+  const can = (a: T) => (typeof canEdit === 'function' ? canEdit(a) : canEdit)
   const urls = useSignedUrls(items.map((a) => a.arquivo_url)).data ?? {}
   const [open, setOpen] = useState<number | null>(null)
   const images = items.filter((a) => isMedia(a.nome))
   const files = items.filter((a) => !isMedia(a.nome))
 
-  if (!items.length) return <p className="text-sm text-slate-500">{empty}</p>
+  if (!items.length) return empty ? <p className="text-sm text-slate-500">{empty}</p> : null
   return (
     <div className="space-y-3">
       {images.length > 0 && (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className={compact ? 'grid grid-cols-3 gap-2 sm:grid-cols-4' : 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4'}>
           {images.map((a, idx) => (
             <li key={a.id} className="group relative aspect-video overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
               <button type="button" className="size-full" onClick={() => setOpen(idx)} aria-label={`Ampliar ${a.nome}`}>
@@ -91,7 +93,7 @@ export function Gallery({ items, canEdit, onDelete, empty = 'Nenhuma imagem aind
                       </>
                     : <img src={urls[a.arquivo_url]} alt={a.nome} loading="lazy" className="size-full object-cover transition duration-300 group-hover:scale-105" />}
               </button>
-              {canEdit && (
+              {can(a) && (
                 <button type="button" className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-red-600 group-hover:opacity-100" aria-label={`Excluir ${a.nome}`}
                   onClick={() => { if (window.confirm(`Excluir “${a.nome}”?`)) onDelete(a) }}><Trash2 size={13} /></button>
               )}
@@ -105,7 +107,7 @@ export function Gallery({ items, canEdit, onDelete, empty = 'Nenhuma imagem aind
             <li key={a.id} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm dark:border-slate-700">
               <FileText size={14} className="text-slate-400" />
               {urls[a.arquivo_url] ? <a className="max-w-48 truncate hover:underline" href={urls[a.arquivo_url]} target="_blank" rel="noopener">{a.nome}</a> : <span className="max-w-48 truncate">{a.nome}</span>}
-              {canEdit && <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`Excluir ${a.nome}`} onClick={() => { if (window.confirm(`Excluir “${a.nome}”?`)) onDelete(a) }}><Trash2 size={13} /></button>}
+              {can(a) && <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`Excluir ${a.nome}`} onClick={() => { if (window.confirm(`Excluir “${a.nome}”?`)) onDelete(a) }}><Trash2 size={13} /></button>}
             </li>
           ))}
         </ul>

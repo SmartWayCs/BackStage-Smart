@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, FolderKanban, FolderPlus, LayoutGrid, LayoutList, Plus, PlayCircle, Search, Wrench, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Dialog } from '@/components/ui/Dialog'
+import { Pagination } from '@/components/ui/Pagination'
 import { StatTile } from '@/components/ui/StatTile'
 import { PRIORITY_LABEL, PRIORITY_ORDER } from '@/lib/constants'
 import { isProjectDone, projectOverdue } from '@/lib/utils'
@@ -14,6 +16,8 @@ import { ProjectForm } from './ProjectForm'
 import type { Priority, ProjetoModo } from '@/types/database.types'
 
 type View = 'grade' | 'lista'
+
+const POR_PAGINA = 12
 
 function loadView(): View {
   try { return localStorage.getItem('projects-view') === 'lista' ? 'lista' : 'grade' } catch { return 'grade' }
@@ -35,6 +39,18 @@ export function ProjectsPage() {
   const [fase, setFase] = useState<ProjetoModo | ''>('')
   const [atrasados, setAtrasados] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [params, setParams] = useSearchParams()
+
+  const goTo = (n: number, replace = false) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (n <= 1) next.delete('pagina')
+      else next.set('pagina', String(n))
+      return next
+    }, { replace })
+  }
+  /** Trocar um filtro volta para a primeira página. */
+  const filtro = <T,>(set: (v: T) => void) => (v: T) => { set(v); goTo(1, true) }
 
   const changeView = (v: View) => {
     setView(v)
@@ -63,8 +79,13 @@ export function ProjectsPage() {
       (!atrasados || projectOverdue(p)))
   }, [all, q, responsavel, prioridade, tag, fase, atrasados])
 
+  const lastPage = Math.max(1, Math.ceil(filtered.length / POR_PAGINA))
+  const page = Math.min(Math.max(1, Number(params.get('pagina')) || 1), lastPage)
+  const visible = filtered.slice((page - 1) * POR_PAGINA, page * POR_PAGINA)
+  const changePage = (n: number) => { goTo(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+
   const hasFilter = Boolean(q || responsavel || prioridade || tag || fase || atrasados)
-  const clear = () => { setQ(''); setResponsavel(''); setPrioridade(''); setTag(''); setFase(''); setAtrasados(false) }
+  const clear = () => { setQ(''); setResponsavel(''); setPrioridade(''); setTag(''); setFase(''); setAtrasados(false); goTo(1, true) }
 
   return (
     <section className="space-y-6">
@@ -99,26 +120,26 @@ export function ProjectsPage() {
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-52 flex-1 sm:max-w-sm">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input className="input h-10 rounded-lg pl-9" placeholder="Buscar projeto por nome…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input h-10 rounded-lg pl-9" placeholder="Buscar projeto por nome…" value={q} onChange={(e) => filtro(setQ)(e.target.value)} />
         </div>
-        <select className="input h-10 w-auto rounded-lg" value={responsavel} onChange={(e) => setResponsavel(e.target.value)} aria-label="Responsável">
+        <select className="input h-10 w-auto rounded-lg" value={responsavel} onChange={(e) => filtro(setResponsavel)(e.target.value)} aria-label="Responsável">
           <option value="">Todos os responsáveis</option>
           {profiles.data?.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
-        <select className="input h-10 w-auto rounded-lg" value={prioridade} onChange={(e) => setPrioridade(e.target.value as Priority | '')} aria-label="Prioridade">
+        <select className="input h-10 w-auto rounded-lg" value={prioridade} onChange={(e) => filtro(setPrioridade)(e.target.value as Priority | '')} aria-label="Prioridade">
           <option value="">Todas as prioridades</option>
           {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
         </select>
-        <select className="input h-10 w-auto rounded-lg" value={fase} onChange={(e) => setFase(e.target.value as ProjetoModo | '')} aria-label="Fase">
+        <select className="input h-10 w-auto rounded-lg" value={fase} onChange={(e) => filtro(setFase)(e.target.value as ProjetoModo | '')} aria-label="Fase">
           <option value="">Todas as fases</option>
           <option value="desenvolvimento">Em desenvolvimento</option>
           <option value="manutencao">Em manutenção</option>
         </select>
-        <select className="input h-10 w-auto rounded-lg" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag">
+        <select className="input h-10 w-auto rounded-lg" value={tag} onChange={(e) => filtro(setTag)(e.target.value)} aria-label="Tag">
           <option value="">Todas as tags</option>
           {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <button onClick={() => setAtrasados((v) => !v)} aria-pressed={atrasados}
+        <button onClick={() => filtro(setAtrasados)(!atrasados)} aria-pressed={atrasados}
           className={clsx('btn h-10 rounded-lg border', atrasados ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300')}>
           <AlertTriangle size={14} />Prazo vencido
         </button>
@@ -143,12 +164,12 @@ export function ProjectsPage() {
       {projects.data && projects.data.length > 0 && (view === 'grade'
         ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {filtered.map((p, i) => (
+            {visible.map((p, i) => (
               <div key={p.id} className="animate-fade-up" style={{ animationDelay: `${Math.min(i, 12) * 50}ms` }}>
                 <ProjectGridCard project={p} owners={ownersOf(p, profileMap)} stages={stageSummary.get(p.id) ?? []} />
               </div>
             ))}
-            {canEdit && !hasFilter && (
+            {canEdit && !hasFilter && page === lastPage && (
               <button onClick={() => setCreating(true)}
                 className="group grid min-h-48 place-items-center rounded-2xl border-2 border-dashed border-slate-300 p-6 text-slate-500 transition duration-300 hover:-translate-y-1 hover:border-brand hover:bg-brand/5 hover:text-brand dark:border-slate-700">
                 <span className="grid place-items-center gap-2">
@@ -160,7 +181,11 @@ export function ProjectsPage() {
             {!filtered.length && <p className="col-span-full p-6 text-center text-sm text-slate-500">Nenhum projeto encontrado com esses filtros.</p>}
           </div>
         )
-        : <ProjectTable projects={filtered} profiles={profileMap} />)}
+        : <ProjectTable projects={visible} profiles={profileMap} />)}
+
+      {projects.data && projects.data.length > 0 && (
+        <Pagination page={page} pageSize={POR_PAGINA} total={filtered.length} onChange={changePage} />
+      )}
 
       {creating && (
         <Dialog title="Novo projeto" onClose={() => setCreating(false)}>

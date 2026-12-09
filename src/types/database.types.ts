@@ -58,6 +58,10 @@ export interface Database {
         id: string; request_id: string; comment_id: string | null; arquivo_url: string; nome: string
         enviado_por: string | null; created_at: string
       }, 'request_id' | 'arquivo_url' | 'nome'>
+      notifications: Table<{
+        id: string; user_id: string; request_id: string | null; tipo: string; titulo: string; texto: string | null
+        autor_id: string | null; lida_em: string | null; created_at: string
+      }, 'user_id' | 'tipo' | 'titulo'>
       request_events: Table<{
         id: string; request_id: string; usuario_id: string | null; acao: string; detalhes: Json; created_at: string
       }, 'request_id' | 'acao'>
@@ -119,6 +123,7 @@ export type Stage = Database['public']['Tables']['project_stages']['Row']
 export type PedidoRow = Database['public']['Tables']['requests']['Row']
 export type PedidoComentario = Database['public']['Tables']['request_comments']['Row']
 export type PedidoAnexo = Database['public']['Tables']['request_attachments']['Row']
+export type Notificacao = Database['public']['Tables']['notifications']['Row']
 export type PedidoEvento = Database['public']['Tables']['request_events']['Row']
 export type Idea = Database['public']['Tables']['ideas']['Row']
 export type Comment = Database['public']['Tables']['comments']['Row']

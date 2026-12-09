@@ -12,6 +12,7 @@ const TABLES: Record<string, string[]> = {
   request_comments: ['request-comments', 'requests'],
   request_attachments: ['request-attachments', 'requests'],
   request_events: ['request-events'],
+  notifications: ['notifications'],
   ideas: ['ideas'],
   comments: ['comments'],
   attachments: ['attachments'],

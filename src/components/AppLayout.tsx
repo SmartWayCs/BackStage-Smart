@@ -7,6 +7,7 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { useTheme } from '@/hooks/useTheme'
 import { useRealtimeSync } from '@/features/realtime/useRealtimeSync'
 import { useRequests } from '@/features/requests/api'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 
 const ROLE_LABEL = { ti: 'TI', supervisao: 'Supervisão', admin: 'Admin' } as const
 
@@ -91,6 +92,7 @@ export function AppLayout() {
           <span className="hidden font-mono text-[11px] uppercase tracking-wider text-white/60 sm:inline">
             {profile?.nome} · {profile && ROLE_LABEL[profile.role]}
           </span>
+          <NotificationBell iconClass={iconBtn} />
           <button className={clsx(iconBtn, 'group')} onClick={toggle} aria-label="Alternar tema">
             <span className="inline-block transition-transform duration-500 group-hover:rotate-180">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>
           </button>

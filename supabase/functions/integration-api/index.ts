@@ -16,6 +16,8 @@ const PRIORIDADE = ['neutra', 'baixa', 'media', 'alta', 'urgente']
 const URGENCIA = ['baixa', 'media', 'alta', 'urgente']
 const MODO = ['desenvolvimento', 'manutencao']
 const RISCO = ['baixo', 'medio', 'alto']
+const TIPO = ['erro', 'melhoria', 'funcionalidade', 'acesso', 'duvida', 'equipamento']
+const AFETADOS = ['so_eu', 'setor', 'varios_setores', 'empresa']
 // Anexos aceitos pela API: imagem, vídeo e PDF (o bucket limita o tamanho)
 const EXT_ANEXO = /\.(png|jpe?g|gif|webp|mp4|webm|mov|pdf)$/i
 
@@ -160,17 +162,88 @@ Deno.serve(async (req) => {
       if (!titulo) return fail('Informe o titulo do pedido.')
       const urgencia = b.urgencia ?? 'media'
       if (!URGENCIA.includes(urgencia)) return fail(`urgencia inválida. Use: ${URGENCIA.join(', ')}`)
+      const tipo = str(b.tipo)
+      if (tipo && !TIPO.includes(tipo)) return fail(`tipo inválido. Use: ${TIPO.join(', ')}`)
+      const afetados = str(b.afetados)
+      if (afetados && !AFETADOS.includes(afetados)) return fail(`afetados inválido. Use: ${AFETADOS.join(', ')}`)
       let solicitante: string | null = null
       if (str(b.solicitante_email)) {
-        const { data } = await db.from('profiles').select('id').eq('email', String(b.solicitante_email).toLowerCase()).maybeSingle()
+        const email = String(b.solicitante_email).toLowerCase()
+        const { data } = await db.from('profiles').select('id').eq('email', email).maybeSingle()
         solicitante = data?.id ?? null
       }
-      const origem = `\n\n(Enviado pela integração “${tk.nome}”)`
+      // sistema: nome de um projeto do BackStage; se não existir, fica como texto livre
+      let sistemaId: string | null = null
+      let sistemaOutro: string | null = null
+      if (str(b.sistema)) {
+        const { data } = await db.from('projects').select('id').ilike('nome', str(b.sistema)!).limit(1).maybeSingle()
+        sistemaId = data?.id ?? null
+        sistemaOutro = data ? null : str(b.sistema)
+      }
+      const quem = str(b.solicitante_nome)
+      const origem = `\n\n(Enviado ${quem ? `por ${quem} ` : ''}pela integração “${tk.nome}”)`
       const { data, error } = await db.from('requests').insert({
-        titulo, setor: str(b.setor), urgencia, solicitante_id: solicitante, descricao: (str(b.descricao) ?? '') + origem,
-      }).select('id, titulo').single()
+        titulo, setor: str(b.setor), urgencia, solicitante_id: solicitante,
+        descricao: (str(b.descricao) ?? '') + origem,
+        tipo, afetados, sistema_id: sistemaId, sistema_outro: sistemaOutro,
+        para_trabalho: b.para_trabalho === true, data_desejada: date(b.data_desejada), passos: str(b.passos),
+      }).select('id, numero, titulo, status').single()
       if (error) return fail(error.message, 500)
       return json({ ok: true, request: data }, 201)
+    }
+
+    case 'get_request': {
+      const id = str(b.request_id)
+      if (!id) return fail('Informe request_id.')
+      const { data, error } = await db.from('requests')
+        .select('id, numero, titulo, status, prazo, resposta, created_at').eq('id', id).maybeSingle()
+      if (error) return fail(error.message, 500)
+      if (!data) return fail('Pedido não encontrado.', 404)
+      return json({ ok: true, request: data })
+    }
+
+    case 'upload_request_attachment': {
+      // 1º passo: link assinado para PUT do arquivo em pedidos/{id}/
+      const id = str(b.request_id)
+      const nome = str(b.nome)
+      if (!id || !nome) return fail('Informe request_id e nome do arquivo (com a extensão).')
+      if (!EXT_ANEXO.test(nome)) {
+        return fail('Tipo não aceito. Use imagem (png, jpg, gif, webp), ' +
+          'vídeo (mp4, webm, mov) ou PDF.')
+      }
+      const { data: r } = await db.from('requests').select('id').eq('id', id).maybeSingle()
+      if (!r) return fail('Pedido não encontrado.', 404)
+      const safe = nome.replace(/[^\w.\-]+/g, '_')
+      const path = `pedidos/${id}/${crypto.randomUUID()}-${safe}`
+      const { data, error } = await db.storage.from('attachments').createSignedUploadUrl(path)
+      if (error) return fail(error.message, 500)
+      return json({
+        ok: true, path, upload_url: data.signedUrl,
+        proximo_passo: 'Envie o arquivo com PUT no upload_url e depois chame ' +
+          'confirm_request_attachment com request_id, path e nome.',
+      })
+    }
+
+    case 'confirm_request_attachment': {
+      // 2º passo: confere que o arquivo chegou e liga ao pedido
+      const id = str(b.request_id)
+      const path = str(b.path)
+      const nome = str(b.nome)
+      if (!id || !path || !nome) return fail('Informe request_id, path e nome.')
+      const pasta = `pedidos/${id}`
+      if (!path.startsWith(pasta + '/')) return fail('Esse path não pertence a esse pedido.')
+      const arquivo = path.slice(pasta.length + 1)
+      const { data: objs, error: e1 } = await db.storage.from('attachments').list(pasta, { search: arquivo, limit: 1 })
+      if (e1) return fail(e1.message, 500)
+      if (!objs?.some((o) => o.name === arquivo)) {
+        return fail('Arquivo não encontrado no Storage. ' +
+          'Envie com PUT no upload_url antes de confirmar.', 404)
+      }
+      const { data, error } = await db.from('request_attachments')
+        .insert({ request_id: id, arquivo_url: path, nome, enviado_por: null })
+        .select('id, nome, created_at').single()
+      if (error) return fail(error.message, 500)
+      return json({ ok: true, attachment: data }, 201)
     }
 
     case 'upload_attachment': {
@@ -238,7 +311,8 @@ Deno.serve(async (req) => {
         'action desconhecida. Use: list_projects, list_stages, ' +
         'create_project, create_stage, update_stage, create_request, ' +
         'upload_attachment, confirm_attachment, ' +
-        'list_attachments, delete_attachment.',
+        'list_attachments, delete_attachment, get_request, ' +
+        'upload_request_attachment, confirm_request_attachment.',
       )
   }
 })

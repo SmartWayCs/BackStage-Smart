@@ -12,6 +12,7 @@ import { AvatarStack } from '@/components/ui/AvatarStack'
 import { PriorityBadge } from '@/components/ui/PriorityBadge'
 import { ProgressBar, ownersOf } from '@/features/projects/ProjectCard'
 import { AreaTrend, BarList, ChartCard } from './Charts'
+import { PedidosMetricas } from './PedidosMetricas'
 
 const DAY = 86_400_000
 
@@ -228,6 +229,8 @@ export function DashboardPage() {
           <AreaTrend data={stats.weeks} unit="etapas" />
         </ChartCard>
       </div>
+
+      <PedidosMetricas />
     </section>
   )
 }

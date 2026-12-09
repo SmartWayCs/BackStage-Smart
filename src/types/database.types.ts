@@ -49,7 +49,7 @@ export interface Database {
         decidido_em: string | null; project_id: string | null; prazo: string | null; prazo_hora: string | null; created_at: string
         numero: number; tipo: PedidoTipo | null; sistema_id: string | null; sistema_outro: string | null
         para_trabalho: boolean; afetados: PedidoAfetados | null; data_desejada: string | null; passos: string | null
-        resolvido_em: string | null; confirmado_em: string | null
+        resolvido_em: string | null; confirmado_em: string | null; stage_id: string | null
       }, 'titulo' | 'urgencia'>
       request_comments: Table<{
         id: string; request_id: string; autor_id: string | null; conteudo: string; created_at: string
@@ -60,7 +60,7 @@ export interface Database {
       }, 'request_id' | 'arquivo_url' | 'nome'>
       notifications: Table<{
         id: string; user_id: string; request_id: string | null; tipo: string; titulo: string; texto: string | null
-        autor_id: string | null; lida_em: string | null; created_at: string
+        autor_id: string | null; lida_em: string | null; created_at: string; link: string | null; chave: string | null
       }, 'user_id' | 'tipo' | 'titulo'>
       request_events: Table<{
         id: string; request_id: string; usuario_id: string | null; acao: string; detalhes: Json; created_at: string
@@ -100,6 +100,8 @@ export interface Database {
     }
     Functions: {
       convert_request_to_project: { Args: { p_request_id: string }; Returns: string }
+      convert_request_to_stage: { Args: { p_request_id: string; p_project_id: string }; Returns: string }
+      gerar_lembretes_prazo: { Args: Record<PropertyKey, never>; Returns: number }
       convert_idea_to_stage: { Args: { p_idea_id: string }; Returns: string }
       complete_password_change: { Args: Record<PropertyKey, never>; Returns: undefined }
       login_email: { Args: { p_identifier: string }; Returns: string | null }

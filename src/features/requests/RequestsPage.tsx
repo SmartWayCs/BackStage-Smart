@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertOctagon, CalendarClock, CheckCircle2, FolderKanban, Hourglass, Inbox, MessageSquare, Paperclip, Play, Plus, Search, Wrench } from 'lucide-react'
 import clsx from 'clsx'
+import { Pagination } from '@/components/ui/Pagination'
 import { PriorityBadge } from '@/components/ui/PriorityBadge'
 import { StatTile } from '@/components/ui/StatTile'
 import { PEDIDO_STATUS_CLASS, PEDIDO_STATUS_LABEL, PEDIDO_STATUS_ORDER, PEDIDO_TIPOS, PEDIDO_TIPO_LABEL } from '@/lib/constants'
@@ -16,6 +17,7 @@ import { useRequestCounts, useRequests } from './api'
 import type { PedidoStatus, PedidoTipo } from '@/types/database.types'
 
 const isMedia = (n: string) => isImageName(n) || isVideoName(n)
+const POR_PAGINA = 12
 
 /** Fila de pedidos: supervisão, TI e admin abrem; a TI analisa, pede informação, aprova com prazo, resolve ou transforma em projeto. */
 export function RequestsPage() {
@@ -31,6 +33,8 @@ export function RequestsPage() {
   const [mine, setMine] = useState(false)
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
+  const [page, setPage] = useState(1)
+  useEffect(() => { setPage(1) }, [filter, tipo, sistema, mine, search]) // filtro novo volta para a 1ª página
 
   const all = q.data ?? []
   const sistemas = useMemo(() => [...new Set(all.map((p) => p.sistema_id).filter(Boolean))] as string[], [all])
@@ -43,7 +47,10 @@ export function RequestsPage() {
       (!term || `${p.numero} ${p.titulo} ${p.setor ?? ''} ${p.sistema_outro ?? ''}`.toLowerCase().includes(term)))
   }, [all, mine, tipo, sistema, search, profile?.id])
   const count = (s: PedidoStatus) => base.filter((p) => p.status === s).length
-  const list = filter === 'todos' ? base : base.filter((p) => p.status === filter)
+  const filtered = filter === 'todos' ? base : base.filter((p) => p.status === filter)
+  const lastPage = Math.max(1, Math.ceil(filtered.length / POR_PAGINA))
+  const current = Math.min(page, lastPage)
+  const list = filtered.slice((current - 1) * POR_PAGINA, current * POR_PAGINA)
 
   // Miniatura: primeira imagem ou vídeo de cada pedido visível
   const thumbs = useMemo(() => {
@@ -165,7 +172,7 @@ export function RequestsPage() {
               {p.status === 'aguardando_info' && p.solicitante_id === profile?.id && (
                 <Link to={`/pedidos/${p.id}`} className="rounded-lg bg-orange-50 p-3 text-sm font-medium text-orange-800 hover:underline dark:bg-orange-950/30 dark:text-orange-200">A TI precisa de mais informação. Abra o pedido para responder.</Link>
               )}
-              {p.project_id && <Link to={`/projetos/${p.project_id}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-brand hover:underline"><FolderKanban size={14} />Abrir o projeto criado</Link>}
+              {p.project_id && <Link to={p.stage_id ? `/projetos/${p.project_id}?etapa=${p.stage_id}` : `/projetos/${p.project_id}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-brand hover:underline"><FolderKanban size={14} />{p.stage_id ? `Abrir a etapa em ${projectName.get(p.project_id) ?? 'projeto'}` : 'Abrir o projeto criado'}</Link>}
 
               <div className="mt-auto border-t border-slate-100 pt-3 dark:border-slate-800">
                 <RequestActions pedido={p} />
@@ -174,6 +181,8 @@ export function RequestsPage() {
           )
         })}
       </div>
+
+      <Pagination page={current} pageSize={POR_PAGINA} total={filtered.length} onChange={(n) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
 
       {creating && <RequestDialog onClose={() => setCreating(false)} />}
     </section>

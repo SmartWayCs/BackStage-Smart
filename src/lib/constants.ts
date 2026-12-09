@@ -49,7 +49,7 @@ export const ETAPA_STATUS_HEX: Record<EtapaStatus, string> = {
 export const PEDIDO_STATUS_ORDER: PedidoStatus[] = ['novo', 'em_analise', 'aguardando_info', 'aprovado', 'convertido', 'resolvido', 'recusado', 'cancelado']
 export const PEDIDO_STATUS_LABEL: Record<PedidoStatus, string> = {
   novo: 'Novo', em_analise: 'Em análise', aguardando_info: 'Aguardando informação', aprovado: 'Aprovado',
-  recusado: 'Recusado', convertido: 'Virou projeto', resolvido: 'Resolvido', cancelado: 'Cancelado',
+  recusado: 'Recusado', convertido: 'Foi para projeto', resolvido: 'Resolvido', cancelado: 'Cancelado',
 }
 export const PEDIDO_STATUS_CLASS: Record<PedidoStatus, string> = {
   novo: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',

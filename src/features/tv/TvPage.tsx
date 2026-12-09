@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CheckCircle2, ChevronLeft, ChevronRight, Expand, Lock, Pause, Play, X } from 'lucide-react'
+import { AlertOctagon, CheckCircle2, ChevronLeft, ChevronRight, Expand, Lock, Pause, Play, X } from 'lucide-react'
 import clsx from 'clsx'
 import { AvatarStack } from '@/components/ui/AvatarStack'
 import { Gantt, type GanttRow } from '@/components/Gantt'
 import { BarList } from '@/features/dashboard/Charts'
-import { ETAPA_STATUS_HEX, ETAPA_STATUS_LABEL, ETAPA_STATUS_ORDER, PRIORITY_COLOR, RISCO_LABEL } from '@/lib/constants'
-import { addDaysISO, formatDate, isProjectDone, projectOverdue, todayISO } from '@/lib/utils'
+import { ETAPA_STATUS_HEX, ETAPA_STATUS_LABEL, ETAPA_STATUS_ORDER, PEDIDO_STATUS_CLASS, PEDIDO_STATUS_LABEL, PRIORITY_COLOR, PRIORITY_ORDER, RISCO_LABEL } from '@/lib/constants'
+import { addDaysISO, formatDate, isProjectDone, projectOverdue, timeAgo, todayISO } from '@/lib/utils'
 import { useProfileMap } from '@/hooks/useProfileMap'
 import { useRealtimeSync } from '@/features/realtime/useRealtimeSync'
 import { useAllStages, useProjects, useStageOwners } from '@/features/projects/api'
 import { ProgressRing, ownersOf } from '@/features/projects/ProjectCard'
+import { useRequests } from '@/features/requests/api'
+import { PriorityBadge } from '@/components/ui/PriorityBadge'
 
 const SLIDE_MS = 15_000
 
@@ -31,6 +33,7 @@ export function TvPage() {
   const stages = useAllStages()
   const { owners } = useStageOwners()
   const profiles = useProfileMap()
+  const requests = useRequests()
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [cycle, setCycle] = useState(0) // reinicia a barra de tempo
@@ -117,6 +120,42 @@ export function TvPage() {
           </div>
         )
     ) },
+    { id: 'pedidos', title: 'Pedidos à TI', node: (() => {
+      const all = requests.data ?? []
+      const abertos = all.filter((r) => ['novo', 'em_analise', 'aguardando_info', 'aprovado'].includes(r.status))
+        .sort((a, b) => Number(b.para_trabalho) - Number(a.para_trabalho) || PRIORITY_ORDER.indexOf(b.urgencia) - PRIORITY_ORDER.indexOf(a.urgencia) || a.created_at.localeCompare(b.created_at))
+      const n = (st: string) => all.filter((r) => r.status === st).length
+      const hoje = todayISO()
+      return (
+        <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+          <div className="grid grid-cols-2 content-start gap-6">
+            <Big label="Novos" value={n('novo')} tone="red" />
+            <Big label="Em análise" value={n('em_analise')} />
+            <Big label="Aguardando info" value={n('aguardando_info')} />
+            <Big label="Aprovados" value={n('aprovado')} />
+          </div>
+          <div className="card divide-y divide-slate-100 dark:divide-slate-800">
+            {abertos.slice(0, 7).map((r) => {
+              const vencido = r.status === 'aprovado' && r.prazo !== null && r.prazo < hoje
+              return (
+                <div key={r.id} className="flex items-center gap-4 p-4">
+                  <span className="w-16 shrink-0 font-mono text-xl text-slate-500">#{r.numero}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-2xl font-semibold">{r.titulo}</p>
+                    <p className="text-base text-slate-500">{r.solicitante_id ? profiles.get(r.solicitante_id)?.nome ?? '' : 'Integração'}{r.setor ? ` · ${r.setor}` : ''} · {timeAgo(r.created_at)}{r.prazo ? ` · prazo ${formatDate(r.prazo)}` : ''}{vencido ? ' (vencido)' : ''}</p>
+                  </div>
+                  {r.para_trabalho && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-base font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300"><AlertOctagon size={16} />Parando</span>}
+                  <span className="shrink-0 text-lg"><PriorityBadge value={r.urgencia} /></span>
+                  <span className={clsx('shrink-0 rounded-full px-3 py-1 text-base font-medium', PEDIDO_STATUS_CLASS[r.status])}>{PEDIDO_STATUS_LABEL[r.status]}</span>
+                </div>
+              )
+            })}
+            {!abertos.length && <div className="grid place-items-center gap-3 p-16 text-center"><CheckCircle2 size={64} className="text-emerald-500" /><p className="text-3xl font-semibold">Nenhum pedido em aberto</p></div>}
+            {abertos.length > 7 && <p className="p-4 text-center text-lg text-slate-500">e mais {abertos.length - 7} pedidos</p>}
+          </div>
+        </div>
+      )
+    })() },
     { id: 'cronograma', title: 'Cronograma', node: <Gantt rows={rows} empty="Nenhum projeto ativo com datas." /> },
     { id: 'prazos', title: 'Próximos prazos (14 dias)', node: (
       <div className="card divide-y divide-slate-100 dark:divide-slate-800">

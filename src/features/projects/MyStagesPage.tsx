@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, Clock, ListChecks, Lock } from 'lucide-react'
 import clsx from 'clsx'
+import { Pagination } from '@/components/ui/Pagination'
 import { StatTile } from '@/components/ui/StatTile'
 import { StatusTag } from '@/components/ui/StatusTag'
 import { RISCO_CLASS, RISCO_LABEL } from '@/lib/constants'
@@ -12,13 +13,18 @@ import type { Stage } from '@/types/database.types'
 
 type Item = Pick<Stage, 'id' | 'project_id' | 'nome' | 'status' | 'prazo' | 'horas_previstas' | 'horas_realizadas' | 'bloqueada' | 'bloqueio_motivo' | 'risco'>
 
-function Group({ title, tone, items, project }: { title: string; tone: 'red' | 'amber' | 'blue' | 'slate' | 'green'; items: Item[]; project: (id: string) => string }) {
-  if (!items.length) return null
+const POR_PAGINA = 10
+
+function Group({ title, tone, items: all, project }: { title: string; tone: 'red' | 'amber' | 'blue' | 'slate' | 'green'; items: Item[]; project: (id: string) => string }) {
+  const [page, setPage] = useState(1)
+  if (!all.length) return null
+  const current = Math.min(page, Math.ceil(all.length / POR_PAGINA))
+  const items = all.slice((current - 1) * POR_PAGINA, current * POR_PAGINA)
   const bar = { red: 'bg-red-500', amber: 'bg-amber-500', blue: 'bg-brand', slate: 'bg-slate-400', green: 'bg-emerald-500' }[tone]
   const today = todayISO()
   return (
     <section className="space-y-2" aria-label={title}>
-      <h2 className="flex items-center gap-2 text-sm font-semibold"><span className={clsx('h-4 w-1 rounded-full', bar)} />{title}<span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500 dark:bg-slate-800">{items.length}</span></h2>
+      <h2 className="flex items-center gap-2 text-sm font-semibold"><span className={clsx('h-4 w-1 rounded-full', bar)} />{title}<span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500 dark:bg-slate-800">{all.length}</span></h2>
       <ul className="grid gap-2 lg:grid-cols-2">
         {items.map((s) => {
           const overdue = s.prazo !== null && s.prazo < today && s.status !== 'concluido'
@@ -44,6 +50,7 @@ function Group({ title, tone, items, project }: { title: string; tone: 'red' | '
           )
         })}
       </ul>
+      <Pagination page={current} pageSize={POR_PAGINA} total={all.length} onChange={setPage} />
     </section>
   )
 }

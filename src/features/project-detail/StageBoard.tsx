@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowLeft, ArrowRight, CalendarDays, Clock, GripVertical, ImageIcon, Layers, Lock, Pencil, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Clock, Columns3, GripVertical, ImageIcon, LayoutGrid, Layers, Lock, Pencil, Plus } from 'lucide-react'
 import clsx from 'clsx'
 import { AvatarStack } from '@/components/ui/AvatarStack'
 import { StatusTag } from '@/components/ui/StatusTag'
@@ -15,6 +15,7 @@ import { useStageOwners } from '@/features/projects/api'
 import { useAttachments, useStageMutations, useStages } from './api'
 import { StageDialog } from './StageDialog'
 import { StageView } from './StageView'
+import { StageKanban } from './StageKanban'
 import type { EtapaStatus, Stage } from '@/types/database.types'
 
 /** Envolve o card para poder arrastá-lo e reordenar as etapas. */
@@ -43,6 +44,10 @@ export function StageBoard({ projectId }: { projectId: string }) {
   const [params] = useSearchParams()
   const [openId, setOpenId] = useState<string | null>(() => params.get('etapa')) // apresentação (só leitura); ?etapa= abre direto
   const [editId, setEditId] = useState<string | null>(null) // formulário de edição
+  // grade (cards) ou quadro (colunas por status, estilo Trello); lembra a última escolha
+  const [visao, setVisao] = useState<'grade' | 'quadro'>(() => (localStorage.getItem('etapas-visao') === 'quadro' ? 'quadro' : 'grade'))
+  const trocarVisao = (v: 'grade' | 'quadro') => { setVisao(v); localStorage.setItem('etapas-visao', v) }
+  const quadro = visao === 'quadro'
 
   // sempre na ordem da posição (assim o card já muda de lugar na hora ao arrastar)
   const stages = useMemo(() => [...(stagesQ.data ?? [])].sort((a, b) => a.posicao - b.posicao), [stagesQ.data])
@@ -92,14 +97,22 @@ export function StageBoard({ projectId }: { projectId: string }) {
   return (
     <section className="space-y-4" aria-label="Etapas do projeto">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por status">
+        <div className="flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-700" role="group" aria-label="Visualização">
+          {([['grade', 'Grade', LayoutGrid], ['quadro', 'Quadro', Columns3]] as const).map(([v, label, Icon]) => (
+            <button key={v} onClick={() => trocarVisao(v)} aria-pressed={visao === v}
+              className={clsx('btn rounded-md px-2.5 py-1', visao === v ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-600 dark:text-slate-300')}>
+              <Icon size={14} />{label}
+            </button>
+          ))}
+        </div>
+        {!quadro && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por status">
           {([['todas', 'Todas', stages.length], ...ETAPA_STATUS_ORDER.map((s) => [s, ETAPA_STATUS_LABEL[s], countBy(s)] as const)] as const).map(([value, label, n]) => (
             <button key={value} onClick={() => setFilter(value as EtapaStatus | 'todas')} aria-pressed={filter === value}
               className={clsx('btn rounded-full border px-3 py-1', filter === value ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300')}>
               {value !== 'todas' && <span className={clsx('size-2 rounded-full', ETAPA_STATUS_DOT[value as EtapaStatus])} />}{label}<span className="text-xs tabular-nums opacity-70">{n}</span>
             </button>
           ))}
-        </div>
+        </div>}
         {canEdit && adding === null && <button className="btn-primary ml-auto rounded-lg" onClick={() => setAdding('')}><Plus size={14} />Nova etapa</button>}
       </div>
 
@@ -125,9 +138,19 @@ export function StageBoard({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {stages.length > 1 && canDrag && <p className="text-xs text-slate-500">Arraste os cards para mudar a ordem das etapas.</p>}
+      {stages.length > 1 && canEdit && (quadro || canDrag) && (
+        <p className="text-xs text-slate-500">{quadro ? 'Arraste o card para outra coluna para mudar o status, ou dentro da coluna para mudar a ordem.' : 'Arraste os cards para mudar a ordem das etapas.'}</p>
+      )}
 
-      {stages.length > 0 && (
+      {stages.length > 0 && quadro && (
+        <StageKanban stages={stages} canEdit={canEdit}
+          people={(id) => (stageOwners.get(id) ?? []).map((pid) => profileMap.get(pid)).filter((p): p is NonNullable<typeof p> => Boolean(p))}
+          images={(id) => imageCount.get(id) ?? 0}
+          onOpen={setOpenId} onEdit={setEditId}
+          onChange={(id, patch) => update.mutate({ id, patch })} />
+      )}
+
+      {stages.length > 0 && !quadro && (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} onDragCancel={() => { justDragged.current = true; setTimeout(() => { justDragged.current = false }, 200) }}>
         <SortableContext items={visible.map((s) => s.id)} strategy={rectSortingStrategy}>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

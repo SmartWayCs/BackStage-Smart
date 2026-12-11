@@ -5,6 +5,7 @@ import { Bell, BellRing, CheckCheck, X } from 'lucide-react'
 import clsx from 'clsx'
 import { timeAgo } from '@/lib/utils'
 import { useProfileMap } from '@/hooks/useProfileMap'
+import { supabase } from '@/lib/supabase'
 import { useNotificationMutations, useNotifications } from './api'
 import type { Notificacao } from '@/types/database.types'
 
@@ -36,8 +37,16 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
     if (!n.lida_em) read.mutate(n.id)
     setOpen(false)
     setPopup(null)
-    if (n.request_id) navigate(`/pedidos/${n.request_id}`)
+    if (n.link) navigate(n.link)
+    else if (n.request_id) navigate(`/pedidos/${n.request_id}`)
   }
+
+  // Lembretes de prazo: uma vez por dia neste navegador (o pg_cron também gera; a chave única evita repetir).
+  useEffect(() => {
+    const hoje = new Date().toDateString()
+    try { if (localStorage.getItem('lembretes-prazo') === hoje) return; localStorage.setItem('lembretes-prazo', hoje) } catch { /* ignore */ }
+    void supabase.rpc('gerar_lembretes_prazo')
+  }, [])
 
   // Chegou notificação nova (depois da primeira carga): aviso na tela e no navegador.
   useEffect(() => {
@@ -125,7 +134,7 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
             <button className="min-w-0 flex-1 text-left" onClick={() => abrir(popup)}>
               <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{popup.titulo}</span>
               {popup.texto && <span className="line-clamp-2 block text-xs text-slate-500">{popup.texto}</span>}
-              <span className="mt-1 block text-xs font-medium text-brand">Abrir pedido</span>
+              <span className="mt-1 block text-xs font-medium text-brand">{popup.request_id ? 'Abrir pedido' : 'Abrir'}</span>
             </button>
             <button className="text-slate-400 hover:text-slate-600" onClick={() => setPopup(null)} aria-label="Fechar aviso"><X size={14} /></button>
           </div>

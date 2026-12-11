@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Ban, CalendarClock, CheckCheck, CheckCircle2, FolderKanban, MessageCircleQuestion, Pencil, RotateCcw, Search, Trash2, Wrench, XCircle } from 'lucide-react'
+import { Ban, CalendarClock, CheckCheck, CheckCircle2, FolderKanban, Layers, MessageCircleQuestion, Pencil, RotateCcw, Search, Trash2, Wrench, XCircle } from 'lucide-react'
 import clsx from 'clsx'
 import { Dialog } from '@/components/ui/Dialog'
 import { toast } from '@/lib/toast'
 import { nowHM, todayISO } from '@/lib/utils'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useProjects } from '@/features/projects/api'
 import { FileDrop } from './FileDrop'
 import { RequestDialog } from './RequestDialog'
 import { useRequestMutations } from './api'
@@ -89,7 +90,41 @@ function MessageDialog({ pedido, m, onClose }: { pedido: PedidoRow; m: Mensagem;
   )
 }
 
-type Aberto = { kind: 'edit' } | { kind: 'decide'; d: 'aprovado' | 'recusado' } | { kind: 'msg'; m: Mensagem } | null
+/** Pedido aprovado entra como etapa de um projeto que já existe (o prazo do pedido vira o prazo da etapa). */
+function StageDialog({ pedido, onClose }: { pedido: PedidoRow; onClose: () => void }) {
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const { toStage } = useRequestMutations(profile?.id)
+  const projects = useProjects().data ?? []
+  const [projectId, setProjectId] = useState(pedido.sistema_id ?? '')
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!projectId) return
+    toStage.mutate({ id: pedido.id, projectId }, {
+      onSuccess: (stageId) => { onClose(); navigate(`/projetos/${projectId}?etapa=${stageId}`) },
+      onError: erro,
+    })
+  }
+  return (
+    <Dialog title="Virar etapa de um projeto" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm"><strong>#{pedido.numero} · {pedido.titulo}</strong></p>
+        <label className="block space-y-1 text-sm"><span>Em qual projeto? *</span>
+          <select className="input" required autoFocus value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="" disabled>Selecione o projeto</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select></label>
+        <p className="text-xs text-slate-500">A etapa entra em Planejamento, com o nome, os detalhes e o prazo do pedido. O pedido fica como “Foi para projeto” e aponta para a etapa.</p>
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
+          <button className="btn-primary" disabled={toStage.isPending || !projectId}>{toStage.isPending ? 'Criando…' : 'Criar etapa'}</button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+type Aberto = { kind: 'stage' } | { kind: 'edit' } | { kind: 'decide'; d: 'aprovado' | 'recusado' } | { kind: 'msg'; m: Mensagem } | null
 
 /**
  * Botões do pedido conforme a situação e quem está vendo.
@@ -117,6 +152,7 @@ export function RequestActions({ pedido: p, onDeleted }: { pedido: PedidoRow; on
     ti && s === 'aprovado' && <button key="pz" className={btn} onClick={() => setOpen({ kind: 'decide', d: 'aprovado' })}><CalendarClock size={14} />{p.prazo ? 'Alterar prazo' : 'Definir prazo'}</button>,
     ti && s === 'aprovado' && p.prazo && <button key="proj" className="btn-primary rounded-lg" disabled={toProject.isPending}
       onClick={() => { if (window.confirm(`Transformar “${p.titulo}” em projeto?`)) toProject.mutate(p.id, { onSuccess: (id) => navigate(`/projetos/${id}`), onError: erro }) }}><FolderKanban size={14} />Virar projeto</button>,
+    ti && s === 'aprovado' && p.prazo && <button key="etapa" className={btn} onClick={() => setOpen({ kind: 'stage' })}><Layers size={14} />Virar etapa</button>,
     ti && ['novo', 'em_analise', 'aguardando_info', 'aprovado'].includes(s) && <button key="res" className="btn-ghost rounded-lg border border-teal-200 text-teal-700 dark:border-teal-900 dark:text-teal-300" onClick={() => setOpen({ kind: 'msg', m: MENSAGENS.resolver })}><Wrench size={14} />Resolvido</button>,
     ti && ['recusado', 'cancelado', 'resolvido'].includes(s) && !(own && s === 'resolvido') && <button key="reab" className={btn} onClick={() => setStatus('em_analise')}><RotateCcw size={14} />Reabrir</button>,
     own && s === 'resolvido' && !p.confirmado_em && <button key="conf" className="btn-primary rounded-lg" onClick={() => update.mutate({ id: p.id, patch: { confirmado_em: new Date().toISOString() } }, { onError: erro })}><CheckCheck size={14} />Confirmar solução</button>,
@@ -132,6 +168,7 @@ export function RequestActions({ pedido: p, onDeleted }: { pedido: PedidoRow; on
   return (
     <>
       <div className="flex flex-wrap gap-2">{buttons}</div>
+      {open?.kind === 'stage' && <StageDialog pedido={p} onClose={() => setOpen(null)} />}
       {open?.kind === 'edit' && <RequestDialog pedido={p} onClose={() => setOpen(null)} />}
       {open?.kind === 'decide' && <DecisionDialog pedido={p} decisao={open.d} onClose={() => setOpen(null)} />}
       {open?.kind === 'msg' && <MessageDialog pedido={p} m={open.m} onClose={() => setOpen(null)} />}

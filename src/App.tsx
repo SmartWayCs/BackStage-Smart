@@ -21,6 +21,7 @@ import { BoardPage } from '@/features/projects/BoardPage'
 import { CalendarPage } from '@/features/projects/CalendarPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { RequestPage } from '@/features/requests/RequestPage'
+import { NovidadesPage } from '@/features/novidades/NovidadesPage'
 import { TvPage } from '@/features/tv/TvPage'
 import { IntegrationsPage } from '@/features/integrations/IntegrationsPage'
 
@@ -40,6 +41,7 @@ export default function App() {
                 <Route path="calendario" element={<CalendarPage />} />
                 <Route path="pedidos" element={<RequestsPage />} />
                 <Route path="pedidos/:id" element={<RequestPage />} />
+                <Route path="novidades" element={<NovidadesPage />} />
                 <Route path="minhas-etapas" element={<MyStagesPage />} />
                 <Route path="cronograma" element={<GanttPage />} />
                 <Route path="relatorio" element={<ReportPage />} />

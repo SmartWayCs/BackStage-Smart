@@ -86,6 +86,7 @@ export function AppLayout() {
             <NavLink to="/pedidos" className={link}>Pedidos{novos > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[11px] font-bold text-navy-950" aria-label={canEdit ? `${novos} novos` : `${novos} esperando você`}>{novos}</span>}</NavLink>
             <NavLink to="/minhas-etapas" className={link}>Minhas etapas</NavLink>
             <NavLink to="/dashboard" className={link}>Dashboard</NavLink>
+            <NavLink to="/novidades" className={link}>Novidades</NavLink>
             <MoreMenu isAdmin={isAdmin} />
             {isAdmin && <NavLink to="/admin/usuarios" className={link}>Usuários</NavLink>}
           </nav>

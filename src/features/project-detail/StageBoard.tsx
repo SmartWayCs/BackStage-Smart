@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -39,7 +40,8 @@ export function StageBoard({ projectId }: { projectId: string }) {
   const [filter, setFilter] = useState<EtapaStatus | 'todas'>('todas')
   const [adding, setAdding] = useState<string | null>(null)
   const [newStatus, setNewStatus] = useState<EtapaStatus>('planejamento')
-  const [openId, setOpenId] = useState<string | null>(null) // apresentação (só leitura)
+  const [params] = useSearchParams()
+  const [openId, setOpenId] = useState<string | null>(() => params.get('etapa')) // apresentação (só leitura); ?etapa= abre direto
   const [editId, setEditId] = useState<string | null>(null) // formulário de edição
 
   // sempre na ordem da posição (assim o card já muda de lugar na hora ao arrastar)

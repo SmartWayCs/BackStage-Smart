@@ -150,6 +150,14 @@ export function useRequestMutations(userId: string | undefined) {
     },
     onSettled: (_d, _e, id) => { refresh(id); qc.invalidateQueries({ queryKey: ['projects'] }) },
   })
+  const toStage = useMutation({
+    mutationFn: async ({ id, projectId }: { id: string; projectId: string }) => {
+      const { data, error } = await supabase.rpc('convert_request_to_stage', { p_request_id: id, p_project_id: projectId })
+      if (error) throw error
+      return data as string
+    },
+    onSettled: (_d, _e, v) => { refresh(v.id); qc.invalidateQueries({ queryKey: ['stages'] }); qc.invalidateQueries({ queryKey: ['projects'] }) },
+  })
   /** Mensagem na conversa, com anexos opcionais; `status` muda a situação junto (ex.: pedir informação). */
   const comment = useMutation({
     mutationFn: async ({ id, conteudo, files = [], status }: { id: string; conteudo: string; files?: File[]; status?: RequestUpdate['status'] }) => {
@@ -185,5 +193,17 @@ export function useRequestMutations(userId: string | undefined) {
     },
     onSettled: (_d, _e, a) => refresh(a.request_id),
   })
-  return { create, update, remove, toProject, comment, removeComment, upload, removeFile }
+  return { create, update, remove, toProject, toStage, comment, removeComment, upload, removeFile }
+}
+
+/** Histórico de todos os pedidos (para as métricas de atendimento do Dashboard). */
+export function useAllRequestEvents() {
+  return useQuery({
+    queryKey: ['request-events', 'todos'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('request_events').select('request_id, acao, detalhes, created_at').order('created_at')
+      if (error) throw error
+      return data
+    },
+  })
 }

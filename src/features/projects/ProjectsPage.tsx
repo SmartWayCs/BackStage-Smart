@@ -13,6 +13,7 @@ import { useCreateProject, useProfiles, useProjects, useStageSummary } from './a
 import { ProjectGridCard, ownersOf } from './ProjectCard'
 import { ProjectTable } from './ProjectTable'
 import { ProjectForm } from './ProjectForm'
+import { PedidosAlerta } from '@/features/requests/PedidosAlerta'
 import type { Priority, ProjetoModo } from '@/types/database.types'
 
 type View = 'grade' | 'lista'
@@ -106,6 +107,8 @@ export function ProjectsPage() {
           {canEdit && <button className="btn-primary rounded-xl px-4 py-2.5" onClick={() => setCreating(true)}><Plus size={16} />Novo projeto</button>}
         </div>
       </header>
+
+      <PedidosAlerta />
 
       {projects.data && projects.data.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">

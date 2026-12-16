@@ -1,11 +1,5 @@
-update public.cronograma_itens c set stage_id = null
-where c.stage_id is not null
-  and exists (select 1 from public.cronograma_itens o where o.stage_id = c.stage_id and (o.created_at, o.id) < (c.created_at, c.id));
-
-alter table public.cronograma_itens drop constraint cronograma_itens_stage_id_fkey;
-alter table public.cronograma_itens add constraint cronograma_itens_stage_id_fkey
-  foreign key (stage_id) references public.project_stages(id) on delete cascade;
-create unique index cronograma_itens_stage_unico on public.cronograma_itens (stage_id) where stage_id is not null;
+alter table public.project_stages add column no_cronograma boolean not null default false;
+alter table public.project_stages alter column no_cronograma set default true;
 
 create or replace function public.cronograma_situacao_da_etapa(s public.etapa_status)
 returns public.cronograma_situacao language sql immutable as $$
@@ -29,7 +23,7 @@ declare
   pessoas uuid[];
 begin
   select * into e from public.project_stages where id = p_stage;
-  if not found then return; end if;
+  if not found or not e.no_cronograma then return; end if;
   select array_agg(user_id order by created_at, user_id) into pessoas from public.stage_members where stage_id = p_stage;
   if e.data_inicio is null or e.prazo is null or pessoas is null then
     delete from public.cronograma_itens where stage_id = p_stage;
@@ -59,32 +53,29 @@ begin
   return null;
 end $$;
 
-update public.project_stages e set data_inicio = c.data_inicio, prazo = c.data_fim, horas_previstas = coalesce(e.horas_previstas, c.horas_previstas)
-from public.cronograma_itens c where c.stage_id = e.id;
-
-delete from public.stage_members m
-using public.cronograma_itens c
-where c.stage_id = m.stage_id and not (m.user_id = any(array_prepend(c.user_id, c.outros)));
-
-insert into public.stage_members (stage_id, user_id)
-select c.stage_id, u from public.cronograma_itens c, unnest(array_prepend(c.user_id, c.outros)) u
-where c.stage_id is not null
-on conflict do nothing;
-
-select public.sincronizar_etapa_no_cronograma(e.id)
-from public.project_stages e
-where e.data_inicio is not null and e.prazo is not null
-  and exists (select 1 from public.stage_members m where m.stage_id = e.id);
-
 create trigger etapa_no_cronograma after insert or update of nome, project_id, status, data_inicio, prazo, horas_previstas
   on public.project_stages for each row execute function public.etapa_vai_para_cronograma();
 create trigger responsaveis_no_cronograma after insert or delete on public.stage_members
   for each row execute function public.etapa_vai_para_cronograma();
 
+create or replace function public.etapa_excluida_sai_do_cronograma()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.no_cronograma then
+    delete from public.cronograma_itens where stage_id = old.id;
+  end if;
+  return old;
+end $$;
+
+create trigger etapa_sai_do_cronograma before delete on public.project_stages
+  for each row execute function public.etapa_excluida_sai_do_cronograma();
+
 create or replace function public.cronograma_item_um_por_etapa()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if new.stage_id is not null and exists (select 1 from public.cronograma_itens where stage_id = new.stage_id and id <> new.id) then
+  if new.stage_id is not null
+    and exists (select 1 from public.project_stages where id = new.stage_id and no_cronograma)
+    and exists (select 1 from public.cronograma_itens where stage_id = new.stage_id and id <> new.id) then
     new.stage_id := null;
   end if;
   return new;
@@ -99,6 +90,7 @@ declare
   pessoas uuid[];
 begin
   if pg_trigger_depth() > 1 or new.stage_id is null then return null; end if;
+  if not exists (select 1 from public.project_stages where id = new.stage_id and no_cronograma) then return null; end if;
   update public.project_stages set
     nome = new.titulo,
     data_inicio = new.data_inicio,
@@ -115,4 +107,3 @@ end $$;
 
 create trigger cronograma_na_etapa after insert or update of user_id, outros, titulo, data_inicio, data_fim, horas_previstas, situacao, stage_id
   on public.cronograma_itens for each row execute function public.cronograma_vai_para_etapa();
-

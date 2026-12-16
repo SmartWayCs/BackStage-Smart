@@ -39,6 +39,7 @@ export interface Database {
         horas_previstas: number | null; horas_realizadas: number | null
         data_inicio: string | null; prazo: string | null; concluida_em: string | null; created_at: string
         bloqueada: boolean; bloqueio_motivo: string | null; risco: RiscoNivel | null; notas: string | null
+        no_cronograma: boolean
       }, 'project_id' | 'nome'>
       api_tokens: Table<{
         id: string; nome: string; prefixo: string; token_hash: string; criado_por: string | null

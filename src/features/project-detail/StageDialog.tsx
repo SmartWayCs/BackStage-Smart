@@ -105,7 +105,7 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
             <fieldset disabled={!canEdit} className="space-y-4">
               <div className="space-y-1 text-sm"><span>Responsáveis</span><MemberPicker value={resp} onChange={setResp} /></div>
 
-              <p className="text-xs text-slate-500">Com início, fim e responsável, a etapa aparece no Cronograma. Mudar aqui muda lá, e vice-versa.</p>
+              {stage.no_cronograma && <p className="text-xs text-slate-500">Com início, fim e responsável, a etapa aparece no Cronograma. Mudar aqui muda lá, e vice-versa.</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span>Início</span>
                   <input className="input" type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>

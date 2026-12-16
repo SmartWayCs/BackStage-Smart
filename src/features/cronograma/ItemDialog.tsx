@@ -37,7 +37,8 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
   const [projectId, setProjectId] = useState(base?.project_id ?? '')
   // A cópia não leva a etapa: cada etapa tem uma tarefa só no cronograma.
   const [stageId, setStageId] = useState(copiaDe ? '' : base?.stage_id ?? '')
-  const ligada = Boolean(item?.stage_id)
+  // Só as etapas criadas com o Cronograma ligado (no_cronograma) andam juntas; as antigas ficam como estavam.
+  const ligada = Boolean(item?.stage_id && stages.find((s) => s.id === item.stage_id)?.no_cronograma)
   const [ini, setIni] = useState(base?.data_inicio ?? novo?.ini ?? todayISO())
   const [fim, setFim] = useState(base?.data_fim ?? novo?.fim ?? ini)
   const [horas, setHoras] = useState(base?.horas_previstas?.toString() ?? '')
@@ -53,7 +54,7 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
   }
   const invertido = Boolean(ini && fim && fim < ini)
   const uteis = ini && fim && !invertido ? diasUteis(ini, fim) : 0
-  const etapas = stages.filter((s) => s.project_id === projectId)
+  const etapas = stages.filter((s) => s.project_id === projectId && (!s.no_cronograma || s.id === stageId))
 
   function escolherEtapa(id: string) {
     setStageId(id)

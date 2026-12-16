@@ -6,7 +6,7 @@ import { formatDate, formatHours, todayISO } from '@/lib/utils'
 import { useAllStages } from '@/features/projects/api'
 import { useCronograma } from './api'
 import { Grade } from './Grade'
-import { SITUACAO_LABEL, corDoProjeto, difSemanas, iso, segundaDe, somaDias, somaSemanas } from './semanas'
+import { SITUACAO_LABEL, colunasDeDias, colunasDeSemanas, corDoProjeto, difSemanas, diasUteis, iso, segundaDe } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
 export type Formato = 'excel' | 'pdf'
@@ -18,7 +18,8 @@ const PDF_SITUACAO: Record<CronogramaItem['situacao'], string> = {
   feito: 'bg-emerald-100 text-emerald-800', adiado: 'bg-amber-100 text-amber-800',
 }
 
-/** Mais que isso, as barras ficam finas demais para ler no papel. */
+/** Até 6 semanas a grade sai por dia; até 6 meses, por semana; mais que isso as barras ficam finas demais no papel. */
+const MAX_SEMANAS_DIA = 6
 const MAX_SEMANAS_GRADE = 27
 
 function atalhos() {
@@ -94,13 +95,13 @@ interface ExecProps {
 /** Busca os itens do período e gera o arquivo (Excel) ou abre a impressão (PDF). */
 export function Exportacao({ pedido, filtra, devs, nomeProjeto, filtros, onDone }: ExecProps) {
   const { de, ate, formato } = pedido
-  const q = useCronograma(segundaDe(de), ate)
+  const q = useCronograma(de, ate)
   const stages = useAllStages()
   const nomeEtapa = useMemo(() => new Map((stages.data ?? []).map((s) => [s.id, s.nome])), [stages.data])
   const devIds = new Set(devs.map((d) => d.id))
   const ordem = new Map(devs.map((d, i) => [d.id, i]))
   const itens = (q.data ?? []).filter(filtra).filter((i) => devIds.has(i.user_id))
-    .sort((a, b) => (ordem.get(a.user_id)! - ordem.get(b.user_id)!) || a.semana_inicio.localeCompare(b.semana_inicio))
+    .sort((a, b) => (ordem.get(a.user_id)! - ordem.get(b.user_id)!) || a.data_inicio.localeCompare(b.data_inicio))
   const pronto = q.isSuccess && stages.isSuccess
   const nomeArquivo = `cronograma-ti-${de}_a_${ate}`
 
@@ -109,10 +110,10 @@ export function Exportacao({ pedido, filtra, devs, nomeProjeto, filtros, onDone 
     if (formato === 'excel') {
       const nomes = new Map(devs.map((d) => [d.id, d.nome]))
       const aspas = (v: string | number | null | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const head = ['Pessoa', 'O que vai ser feito', 'Projeto', 'Etapa', 'Semana de início', 'Semana de fim', 'Semanas', 'Horas previstas', 'Situação', 'Detalhes']
+      const head = ['Pessoa', 'O que vai ser feito', 'Projeto', 'Etapa', 'Data de início', 'Data de fim', 'Dias úteis', 'Horas previstas', 'Situação', 'Detalhes']
       const rows = itens.map((it) => [
         nomes.get(it.user_id), it.titulo, it.project_id ? nomeProjeto.get(it.project_id) : '', it.stage_id ? nomeEtapa.get(it.stage_id) : '',
-        formatDate(it.semana_inicio), formatDate(somaDias(it.semana_fim, 4)), difSemanas(it.semana_inicio, it.semana_fim) + 1,
+        formatDate(it.data_inicio), formatDate(it.data_fim), diasUteis(it.data_inicio, it.data_fim),
         it.horas_previstas !== null ? String(it.horas_previstas).replace('.', ',') : '', SITUACAO_LABEL[it.situacao], it.descricao,
       ])
       const csv = '﻿' + [head, ...rows].map((r) => r.map(aspas).join(';')).join('\r\n')
@@ -146,7 +147,8 @@ function FolhaPdf({ de, ate, itens, devs, nomeProjeto, nomeEtapa, filtros }: {
 }) {
   const ini = segundaDe(de)
   const n = difSemanas(ini, segundaDe(ate)) + 1
-  const semanas = Array.from({ length: n }, (_, i) => somaSemanas(ini, i))
+  const porDia = n <= MAX_SEMANAS_DIA
+  const cols = porDia ? colunasDeDias(ini, n) : colunasDeSemanas(ini, n)
   const comGrade = n <= MAX_SEMANAS_GRADE
   const projetos = [...new Set(itens.map((i) => i.project_id))]
 
@@ -161,7 +163,7 @@ function FolhaPdf({ de, ate, itens, devs, nomeProjeto, nomeEtapa, filtros }: {
       {comGrade
         ? (
           <div className="mb-2 overflow-hidden rounded border border-slate-300">
-            <Grade semanas={semanas} itens={itens} devs={devs} hoje="" nomeProjeto={nomeProjeto} impressao />
+            <Grade cols={cols} modo={porDia ? 'dia' : 'semana'} itens={itens} devs={devs} hoje="" nomeProjeto={nomeProjeto} largura={0} altura={22} impressao />
           </div>
         )
         : <p className="mb-2 text-xs text-slate-600">A grade com as barras não foi incluída porque o período passa de 6 meses. Para vê-la, exporte períodos menores.</p>}
@@ -185,7 +187,7 @@ function FolhaPdf({ de, ate, itens, devs, nomeProjeto, nomeEtapa, filtros }: {
                   <table className="w-full border-collapse text-[11px]">
                     <thead>
                       <tr className="bg-slate-100 text-left">
-                        {['O que vai ser feito', 'Projeto / etapa', 'Período', 'Sem.', 'Horas', 'Situação'].map((h) => <th key={h} className="border border-slate-300 px-1.5 py-1 font-semibold">{h}</th>)}
+                        {['O que vai ser feito', 'Projeto / etapa', 'Período', 'Dias úteis', 'Horas', 'Situação'].map((h) => <th key={h} className="border border-slate-300 px-1.5 py-1 font-semibold">{h}</th>)}
                       </tr>
                     </thead>
                     <tbody>
@@ -199,8 +201,8 @@ function FolhaPdf({ de, ate, itens, devs, nomeProjeto, nomeEtapa, filtros }: {
                             <span className="flex items-center gap-1"><span className="size-2 shrink-0 rounded-sm" style={{ background: corDoProjeto(it.project_id) }} />{it.project_id ? nomeProjeto.get(it.project_id) ?? 'Projeto' : 'Sem projeto'}</span>
                             {it.stage_id && <span className="block text-[10px] text-slate-500">{nomeEtapa.get(it.stage_id)}</span>}
                           </td>
-                          <td className="whitespace-nowrap border border-slate-300 px-1.5 py-1 tabular-nums">{formatDate(it.semana_inicio)} a {formatDate(somaDias(it.semana_fim, 4))}</td>
-                          <td className="border border-slate-300 px-1.5 py-1 text-center tabular-nums">{difSemanas(it.semana_inicio, it.semana_fim) + 1}</td>
+                          <td className="whitespace-nowrap border border-slate-300 px-1.5 py-1 tabular-nums">{it.data_inicio === it.data_fim ? formatDate(it.data_inicio) : `${formatDate(it.data_inicio)} a ${formatDate(it.data_fim)}`}</td>
+                          <td className="border border-slate-300 px-1.5 py-1 text-center tabular-nums">{diasUteis(it.data_inicio, it.data_fim)}</td>
                           <td className="whitespace-nowrap border border-slate-300 px-1.5 py-1 tabular-nums">{formatHours(it.horas_previstas)}</td>
                           <td className="border border-slate-300 px-1.5 py-1"><span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] font-medium', PDF_SITUACAO[it.situacao])}>{SITUACAO_LABEL[it.situacao]}</span></td>
                         </tr>

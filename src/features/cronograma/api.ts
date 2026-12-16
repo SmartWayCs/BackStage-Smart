@@ -5,13 +5,13 @@ import type { CronogramaItem, Database } from '@/types/database.types'
 type Insert = Database['public']['Tables']['cronograma_itens']['Insert']
 type Update = Database['public']['Tables']['cronograma_itens']['Update']
 
-/** Itens do cronograma que tocam o intervalo [de, ate] (semanas em 'YYYY-MM-DD'). */
+/** Itens do cronograma que tocam o intervalo [de, ate] (datas em 'YYYY-MM-DD'). */
 export function useCronograma(de: string, ate: string) {
   return useQuery({
     queryKey: ['cronograma', de, ate],
     queryFn: async () => {
       const { data, error } = await supabase.from('cronograma_itens').select('*')
-        .lte('semana_inicio', ate).gte('semana_fim', de).order('semana_inicio')
+        .lte('data_inicio', ate).gte('data_fim', de).order('data_inicio')
       if (error) throw error
       return data as CronogramaItem[]
     },

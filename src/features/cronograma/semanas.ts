@@ -24,11 +24,36 @@ export const difSemanas = (a: string, b: string) => Math.round((parseDate(b).get
 
 export const diaMes = (s: string) => parseDate(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+export const diaDaSemana = (s: string) => DIAS[parseDate(s).getDay()]!
+export const ehFimDeSemana = (s: string) => { const d = parseDate(s).getDay(); return d === 0 || d === 6 }
+
 /** "14/12 a 18/12" (segunda a sexta). */
 export const textoSemana = (seg: string) => `${diaMes(seg)} a ${diaMes(somaDias(seg, 4))}`
 
-/** "14/12 a 23/01" para um período de várias semanas. */
-export const textoPeriodo = (ini: string, fim: string) => ini === fim ? textoSemana(ini) : `${diaMes(ini)} a ${diaMes(somaDias(fim, 4))}`
+/** "seg 14/12 a qua 16/12", ou só "seg 14/12" se for um dia. */
+export const textoPeriodo = (ini: string, fim: string) =>
+  ini === fim ? `${diaDaSemana(ini)} ${diaMes(ini)}` : `${diaDaSemana(ini)} ${diaMes(ini)} a ${diaDaSemana(fim)} ${diaMes(fim)}`
+
+/** Dias úteis (seg a sex) entre duas datas, contando as duas. */
+export function diasUteis(ini: string, fim: string) {
+  let n = 0
+  for (let d = ini; d <= fim; d = somaDias(d, 1)) if (!ehFimDeSemana(d)) n++
+  return n
+}
+
+/** Coluna da grade: um dia útil, ou uma semana inteira (seg a sex) na impressão de períodos longos. */
+export interface Coluna { ini: string; fim: string }
+
+export function colunasDeDias(segunda: string, semanas: number): Coluna[] {
+  const out: Coluna[] = []
+  for (let w = 0; w < semanas; w++) for (let i = 0; i < 5; i++) { const d = somaDias(segunda, 7 * w + i); out.push({ ini: d, fim: d }) }
+  return out
+}
+
+export function colunasDeSemanas(segunda: string, semanas: number): Coluna[] {
+  return Array.from({ length: semanas }, (_, w) => { const s = somaSemanas(segunda, w); return { ini: s, fim: somaDias(s, 4) } })
+}
 
 export const SITUACAO_ORDER: CronogramaSituacao[] = ['planejado', 'em_andamento', 'feito', 'adiado']
 export const SITUACAO_LABEL: Record<CronogramaSituacao, string> = {

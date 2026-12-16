@@ -6,13 +6,13 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAllStages, useProjects } from '@/features/projects/api'
 import { useCronogramaMutations } from './api'
-import { SITUACAO_LABEL, SITUACAO_ORDER, segundaDe, textoPeriodo } from './semanas'
+import { SITUACAO_LABEL, SITUACAO_ORDER, diasUteis, textoPeriodo } from './semanas'
 import type { CronogramaItem, CronogramaSituacao, Profile } from '@/types/database.types'
 
 interface Props {
   item?: CronogramaItem
-  /** Para item novo: pessoa e semana já escolhidas (clique numa célula). */
-  novo?: { user_id: string; semana: string }
+  /** Para item novo: pessoa e dias já escolhidos (arrastando na grade). */
+  novo?: { user_id: string; ini: string; fim: string }
   devs: Profile[]
   onClose: () => void
 }
@@ -30,16 +30,15 @@ export function ItemDialog({ item, novo, devs, onClose }: Props) {
   const [descricao, setDescricao] = useState(item?.descricao ?? '')
   const [projectId, setProjectId] = useState(item?.project_id ?? '')
   const [stageId, setStageId] = useState(item?.stage_id ?? '')
-  const [ini, setIni] = useState(item?.semana_inicio ?? novo?.semana ?? segundaDe(todayISO()))
-  const [fim, setFim] = useState(item?.semana_fim ?? novo?.semana ?? ini)
+  const [ini, setIni] = useState(item?.data_inicio ?? novo?.ini ?? todayISO())
+  const [fim, setFim] = useState(item?.data_fim ?? novo?.fim ?? ini)
   const [horas, setHoras] = useState(item?.horas_previstas?.toString() ?? '')
   const [situacao, setSituacao] = useState<CronogramaSituacao>(item?.situacao ?? 'planejado')
 
   const dono = item?.user_id ?? userId
   const podeEditar = isAdmin || (role === 'ti' && dono === profile?.id)
-  const semIni = segundaDe(ini || fim)
-  const semFim = segundaDe(fim || ini)
-  const invertido = semFim < semIni
+  const invertido = Boolean(ini && fim && fim < ini)
+  const uteis = ini && fim && !invertido ? diasUteis(ini, fim) : 0
   const etapas = stages.filter((s) => s.project_id === projectId)
   const pessoas = isAdmin ? devs : devs.filter((d) => d.id === dono)
 
@@ -55,7 +54,7 @@ export function ItemDialog({ item, novo, devs, onClose }: Props) {
     const v = {
       user_id: userId, titulo: titulo.trim(), descricao: descricao.trim() || null,
       project_id: projectId || null, stage_id: projectId ? stageId || null : null,
-      semana_inicio: semIni, semana_fim: semFim, horas_previstas: parseHours(horas), situacao,
+      data_inicio: ini, data_fim: fim, horas_previstas: parseHours(horas), situacao,
     }
     if (item) update.mutate({ id: item.id, patch: v }, { onSuccess: onClose })
     else create.mutate(v, { onSuccess: onClose })
@@ -92,12 +91,12 @@ export function ItemDialog({ item, novo, devs, onClose }: Props) {
               <option value="">{projectId ? 'Sem etapa' : 'Escolha um projeto antes'}</option>
               {etapas.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
 
-          <label className={label}><span>Semana de início</span>
+          <label className={label}><span>Data de início</span>
             <input className="input" type="date" required value={ini} onChange={(e) => { setIni(e.target.value); if (!fim || e.target.value > fim) setFim(e.target.value) }} /></label>
-          <label className={label}><span>Semana de fim</span>
+          <label className={label}><span>Data de fim</span>
             <input className="input" type="date" required value={fim} onChange={(e) => setFim(e.target.value)} /></label>
           <p className={`text-xs sm:col-span-2 ${invertido ? 'text-red-600' : 'text-slate-500'}`}>
-            {invertido ? 'A semana de fim está antes da de início.' : `Ocupa ${textoPeriodo(semIni, semFim)} — pode escolher qualquer dia, vale a semana inteira (segunda a sexta).`}
+            {invertido ? 'A data de fim está antes da de início.' : `${textoPeriodo(ini, fim)} · ${uteis} ${uteis === 1 ? 'dia útil' : 'dias úteis'}`}
           </p>
 
           <label className={label}><span>Horas previstas (opcional)</span>

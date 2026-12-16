@@ -12,6 +12,7 @@ import { ItemDialog } from './ItemDialog'
 import { type Alteracao } from './Grade'
 import { LinhaDoTempo } from './LinhaDoTempo'
 import { ExportDialog, Exportacao, type PedidoExport } from './Exportar'
+import { VerItem } from './VerItem'
 import {
   ESTADO_CLASS, ESTADO_COR, ESTADO_LABEL, estadoDo, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, definirCoresDosProjetos, diaMes, pessoasDo,
   difSemanas, segundaDe, somaDias, somaSemanas, somaUteis, textoPeriodo, textoSemana,
@@ -215,7 +216,8 @@ export function CronogramaPage() {
           podeMarcar={podeEditarItem} onMarcar={(it) => alterar(it, { situacao: it.situacao === 'feito' ? 'planejado' : 'feito' })} />
       </section>
 
-      {aberto && (
+      {aberto && 'item' in aberto && !podeEditarItem(aberto.item) && <VerItem item={aberto.item} devs={devs} onClose={() => setAberto(null)} />}
+      {aberto && !('item' in aberto && !podeEditarItem(aberto.item)) && (
         <ItemDialog key={'item' in aberto ? aberto.item.id : 'copia' in aberto ? `copia-${aberto.copia.id}` : 'novo'} devs={devs} onClose={() => setAberto(null)}
           onDuplicar={(it) => setAberto({ copia: it })}
           {...('item' in aberto ? { item: aberto.item } : 'copia' in aberto ? { copiaDe: aberto.copia } : { novo: aberto.novo })} />

@@ -71,7 +71,9 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
   const [cartao, setCartao] = useState<{ it: CronogramaItem; r: DOMRect } | null>(null)
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
   const mostrar = (it: CronogramaItem, el: HTMLElement) => { clearTimeout(espera.current); espera.current = setTimeout(() => setCartao({ it, r: el.getBoundingClientRect() }), 150) }
-  const esconder = () => { clearTimeout(espera.current); setCartao(null) }
+  const esconder = () => { clearTimeout(espera.current); setCartao(null); setFoco(null) }
+  // Tarefa sob o mouse: os dias dela acendem no cabeçalho e nas colunas.
+  const [foco, setFoco] = useState<CronogramaItem | null>(null)
   useEffect(() => () => clearTimeout(espera.current), [])
   const total = cols.length
   const inicio = cols[0]!.ini
@@ -176,7 +178,13 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
   // Linha mais forte no fim de cada semana (sexta), para separar as semanas.
   const fimSemana = (c: Coluna) => modo === 'dia' && diaDaSemana(c.ini) === 'sex'
   const contemHoje = (c: Coluna) => !impressao && hoje >= c.ini && hoje <= c.fim
-  const borderCol = (c: Coluna) => clsx('border-r', fimSemana(c) ? (impressao ? 'border-r-slate-400' : 'border-r-slate-300 dark:border-r-slate-600') : bordaLeve)
+  const borderCol = (c: Coluna) => fimSemana(c)
+    ? clsx('border-r-2', impressao ? 'border-r-slate-400' : 'border-r-slate-300 dark:border-r-slate-600')
+    : clsx('border-r', bordaLeve)
+  // Semanas alternam um fundo levemente mais escuro, para o olho achar a semana de cada bloco.
+  const semanaPar = (c: Coluna) => modo === 'dia' && Math.round(new Date(`${segundaDe(c.ini)}T12:00:00Z`).getTime() / 604800000) % 2 === 0
+  const listra = impressao ? 'bg-slate-50' : 'bg-slate-100/70 dark:bg-slate-800/40'
+  const naFoco = (c: Coluna) => Boolean(foco) && !impressao && c.fim >= foco!.data_inicio && c.ini <= foco!.data_fim
 
   const indice = (it: CronogramaItem) => {
     let a = cols.findIndex((c) => c.fim >= it.data_inicio)
@@ -203,16 +211,16 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
           return (
             <Tag key={g.k} {...(Tag === 'button' ? { type: 'button' as const, onClick: () => onSemana!(g.c.ini, sexta), title: `Novo item na semana de ${textoSemana(g.k)}` } : {})}
               className={clsx(cabecalho, 'border-t text-left text-[11px] text-slate-600 dark:text-slate-300', Tag === 'button' && 'transition hover:bg-brand/10 hover:text-brand')}
-              style={{ gridColumn: `${g.i + 2} / span ${g.n}`, gridRow: 2 }}>{rotulo(`Semana ${diaMes(g.k)}`)}</Tag>
+              style={{ gridColumn: `${g.i + 2} / span ${g.n}`, gridRow: 2 }}>{rotulo(`Semana ${textoSemana(g.k)}`)}</Tag>
           )
         })}
         {cols.map((c, i) => (
           <div key={c.ini} title={modo === 'dia' ? `${diaDaSemana(c.ini)} ${diaMes(c.ini)}` : `Semana de ${textoSemana(c.ini)}`}
             className={clsx(borderCol(c), 'border-t py-1 text-center leading-tight tabular-nums', borda,
-              contemHoje(c) ? 'bg-brand font-bold text-white' : 'text-slate-500')}
+              contemHoje(c) ? 'bg-brand font-bold text-white' : naFoco(c) ? 'bg-brand/15 font-semibold text-brand' : clsx('text-slate-600 dark:text-slate-300', semanaPar(c) && listra))}
             style={{ gridColumn: i + 2, gridRow: modo === 'dia' ? 3 : 2 }}>
             {modo === 'dia'
-              ? <><span className="block text-[10px] uppercase">{largura >= 50 || impressao ? diaDaSemana(c.ini) : diaDaSemana(c.ini)[0]}</span><span className={impressao ? 'text-[9px]' : 'text-xs'}>{c.ini.slice(8)}</span></>
+              ? <><span className="block text-[10px] uppercase">{largura >= 50 || impressao ? diaDaSemana(c.ini) : diaDaSemana(c.ini)[0]}</span><span className={impressao ? 'text-[9px]' : 'text-sm font-semibold'}>{c.ini.slice(8)}</span></>
               : <span className="text-[9px]">{diaMes(c.ini)}</span>}
           </div>
         ))}
@@ -245,7 +253,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
             {cols.map((c, i) => (
               <div key={c.ini} data-col={i} data-user={d.id}
                 onPointerDown={editavel ? (e) => { if (e.button === 0) { e.preventDefault(); setSel({ userId: d.id, a: i, b: i }) } } : undefined}
-                className={clsx(borderCol(c), contemHoje(c) && 'bg-brand/5 dark:bg-brand/10', editavel && 'cursor-cell hover:bg-brand/10')}
+                className={clsx(borderCol(c), contemHoje(c) ? 'bg-brand/5 dark:bg-brand/10' : naFoco(c) ? 'bg-brand/[0.07]' : semanaPar(c) && listra, editavel && 'cursor-cell hover:bg-brand/10')}
                 style={{ gridColumn: i + 2, gridRow: `1 / span ${nFaixas}`, marginBlock: -6 }} />
             ))}
             {minhaSel && (
@@ -280,7 +288,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                   onClick: (e: React.MouseEvent) => { if (e.detail === 0) onAbrir?.(it) },
                   onPointerDown: (e: React.PointerEvent) => mexe ? comecarArraste(e, it, 'mover', d.id) : e.stopPropagation(),
                   onPointerUp: mexe ? undefined : () => onAbrir?.(it),
-                  onMouseEnter: (e: React.MouseEvent<HTMLElement>) => { if (!arr) mostrar(it, e.currentTarget) },
+                  onMouseEnter: (e: React.MouseEvent<HTMLElement>) => { if (!arr) { setFoco(it); mostrar(it, e.currentTarget) } },
                   onMouseLeave: esconder,
                   'aria-label': `${it.titulo} · ${ESTADO_LABEL[estado]} · ${textoPeriodo(it.data_inicio, it.data_fim)}`,
                 })}

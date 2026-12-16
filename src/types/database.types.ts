@@ -87,7 +87,7 @@ export interface Database {
       cronograma_itens: Table<{
         id: string; user_id: string; titulo: string; descricao: string | null
         project_id: string | null; stage_id: string | null; data_inicio: string; data_fim: string
-        horas_previstas: number | null; situacao: CronogramaSituacao; criado_por: string | null
+        horas_previstas: number | null; situacao: CronogramaSituacao; criado_por: string | null; outros: string[]
         created_at: string; updated_at: string
       }, 'user_id' | 'titulo' | 'data_inicio' | 'data_fim'>
       activity_log: Table<{

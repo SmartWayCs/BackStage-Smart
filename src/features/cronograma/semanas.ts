@@ -66,16 +66,29 @@ export const SITUACAO_CLASS: Record<CronogramaSituacao, string> = {
   adiado: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
 }
 
-const CORES = ['#2563eb', '#059669', '#ea580c', '#7c3aed', '#db2777', '#0d9488', '#ca8a04', '#dc2626', '#4f46e5', '#65a30d', '#0891b2', '#9333ea']
+// Cores bem diferentes entre si, na ordem em que os projetos foram criados.
+const CORES = ['#2563eb', '#db2777', '#059669', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#65a30d', '#0d9488', '#9333ea']
 export const SEM_PROJETO = '#64748b'
+const ordem = new Map<string, number>()
 
-/** Cor fixa por projeto (a mesma em qualquer tela e para qualquer pessoa). */
+/** Fixa a cor de cada projeto pela ordem de criação (o mais antigo pega a primeira cor). */
+export function definirCoresDosProjetos(idsDoMaisAntigo: string[]) {
+  ordem.clear()
+  idsDoMaisAntigo.forEach((id, i) => ordem.set(id, i))
+}
+
+/** Cor do projeto (a mesma em qualquer tela e para qualquer pessoa). */
 export function corDoProjeto(id: string | null) {
   if (!id) return SEM_PROJETO
+  const i = ordem.get(id)
+  if (i !== undefined) return CORES[i % CORES.length]!
   let h = 0
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
   return CORES[h % CORES.length]!
 }
+
+/** Todas as pessoas da tarefa: a principal e as que dividem com ela. */
+export const pessoasDo = (it: { user_id: string; outros?: string[] | null }) => [it.user_id, ...(it.outros ?? []).filter((o) => o !== it.user_id)]
 
 /** Anda n dias úteis a partir da data (n negativo volta). */
 export function somaUteis(s: string, n: number) {

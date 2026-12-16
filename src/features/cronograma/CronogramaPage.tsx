@@ -13,12 +13,12 @@ import { type Alteracao } from './Grade'
 import { LinhaDoTempo } from './LinhaDoTempo'
 import { ExportDialog, Exportacao, type PedidoExport } from './Exportar'
 import {
-  SITUACAO_CLASS, SITUACAO_LABEL, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, diaMes,
+  SITUACAO_CLASS, SITUACAO_LABEL, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, definirCoresDosProjetos, diaMes, pessoasDo,
   difSemanas, segundaDe, somaDias, somaSemanas, somaUteis, textoPeriodo, textoSemana,
 } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
-type Aberto = { item: CronogramaItem } | { novo: { user_id: string; ini: string; fim: string } } | null
+type Aberto = { item: CronogramaItem } | { novo: { user_id: string; ini: string; fim: string } } | { copia: CronogramaItem } | null
 
 /** Zoom: quantos dias úteis cabem na tela, altura do bloco e quantas semanas as setas andam. */
 const ZOOM = {
@@ -99,10 +99,13 @@ export function CronogramaPage() {
   const devs = useMemo(() => (profiles.data ?? []).filter((p) => p.role === 'ti' || p.role === 'admin'), [profiles.data])
   const linhas = devs.filter((d) => !pessoa || d.id === pessoa)
   const nomeProjeto = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.nome])), [projects.data])
+  // Cor de cada projeto pela ordem de criação: cores bem diferentes e estáveis.
+  useMemo(() => definirCoresDosProjetos([...(projects.data ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((p) => p.id)), [projects.data])
   const filtra = (it: CronogramaItem) => (!projeto || (projeto === 'sem' ? !it.project_id : it.project_id === projeto))
   const itens = (dados.data ?? []).filter(filtra)
 
   const podeEditarLinha = (userId: string) => isAdmin || (role === 'ti' && userId === profile?.id)
+  const podeEditarItem = (it: CronogramaItem) => isAdmin || (role === 'ti' && pessoasDo(it).includes(profile?.id ?? ''))
   const usados = [...new Set(itens.map((i) => i.project_id))]
   const nomePessoa = (id: string) => devs.find((d) => d.id === id)?.nome ?? 'outra pessoa'
 
@@ -112,10 +115,11 @@ export function CronogramaPage() {
     for (const k of Object.keys(patch) as (keyof Alteracao)[]) (antes as Record<string, unknown>)[k] = it[k]
     update.mutate({ id: it.id, patch })
     const ini = patch.data_inicio ?? it.data_inicio, fim = patch.data_fim ?? it.data_fim
+    const pessoas = pessoasDo({ user_id: patch.user_id ?? it.user_id, outros: patch.outros ?? it.outros })
     const texto = patch.situacao
       ? `“${it.titulo}” ${patch.situacao === 'feito' ? 'marcada como feita' : 'voltou para planejado'}`
-      : patch.user_id
-        ? `“${it.titulo}” passou para ${nomePessoa(patch.user_id)} · ${textoPeriodo(ini, fim)}`
+      : patch.user_id || patch.outros
+        ? `“${it.titulo}” agora com ${pessoas.map(nomePessoa).join(' e ')} · ${textoPeriodo(ini, fim)}`
         : `“${it.titulo}” agora vai de ${textoPeriodo(ini, fim)}`
     setAviso({ texto, desfazer: () => { update.mutate({ id: it.id, patch: antes }); setAviso(null) } })
   }
@@ -128,7 +132,7 @@ export function CronogramaPage() {
     <LinhaDoTempo cols={cols} itens={itens} devs={linhas} hoje={hojeDia} nomeProjeto={nomeProjeto}
       diasVisiveis={z.dias} altura={z.altura} ancora={ancora} onAncora={setAncora} pulo={pulo} cheia={cheia}
       onBorda={(lado) => setRange((r) => lado === 'antes' ? { ini: somaSemanas(r.ini, -12), semanas: r.semanas + 12 } : { ...r, semanas: r.semanas + 12 })}
-      podeEditarLinha={podeEditarLinha}
+      podeEditarLinha={podeEditarLinha} podeEditarItem={podeEditarItem}
       onSelecionar={(user_id, ini, fim) => setAberto({ novo: { user_id, ini, fim } })}
       onSemana={canEdit ? (ini, fim) => setAberto({ novo: { user_id: profile!.id, ini, fim } }) : undefined}
       onAbrir={(it) => setAberto({ item: it })} onAlterar={alterar} />
@@ -202,13 +206,14 @@ export function CronogramaPage() {
           {canEdit && <span>· Arraste nos dias vazios da sua linha para incluir · Arraste o bloco para mudar a data ou passar para outra pessoa · Puxe as pontas para esticar · ○ marca como feito</span>}
         </div>
 
-        <EstaSemana itens={(daSemana.data ?? []).filter(filtra).filter((i) => !pessoa || i.user_id === pessoa)} devs={linhas} nomeProjeto={nomeProjeto} hoje={hoje} onOpen={(it) => setAberto({ item: it })}
-          podeMarcar={(it) => podeEditarLinha(it.user_id)} onMarcar={(it) => alterar(it, { situacao: it.situacao === 'feito' ? 'planejado' : 'feito' })} />
+        <EstaSemana itens={(daSemana.data ?? []).filter(filtra).filter((i) => !pessoa || pessoasDo(i).includes(pessoa))} devs={linhas} nomeProjeto={nomeProjeto} hoje={hoje} onOpen={(it) => setAberto({ item: it })}
+          podeMarcar={podeEditarItem} onMarcar={(it) => alterar(it, { situacao: it.situacao === 'feito' ? 'planejado' : 'feito' })} />
       </section>
 
       {aberto && (
-        <ItemDialog key={'item' in aberto ? aberto.item.id : 'novo'} devs={devs} onClose={() => setAberto(null)}
-          {...('item' in aberto ? { item: aberto.item } : { novo: aberto.novo })} />
+        <ItemDialog key={'item' in aberto ? aberto.item.id : 'copia' in aberto ? `copia-${aberto.copia.id}` : 'novo'} devs={devs} onClose={() => setAberto(null)}
+          onDuplicar={(it) => setAberto({ copia: it })}
+          {...('item' in aberto ? { item: aberto.item } : 'copia' in aberto ? { copiaDe: aberto.copia } : { novo: aberto.novo })} />
       )}
       {exportando && (
         <ExportDialog deInicial={ancora} ateInicial={fimVisivel} filtros={textoFiltros ? `Filtros da tela: ${textoFiltros}.` : ''}
@@ -222,7 +227,7 @@ export function CronogramaPage() {
         </div>
       )}
       {pedido && (
-        <Exportacao pedido={pedido} filtra={filtra} devs={linhas} nomeProjeto={nomeProjeto} filtros={textoFiltros} onDone={() => setPedido(null)} />
+        <Exportacao pedido={pedido} filtra={filtra} devs={linhas} todos={devs} nomeProjeto={nomeProjeto} filtros={textoFiltros} onDone={() => setPedido(null)} />
       )}
     </>
   )
@@ -238,7 +243,7 @@ function EstaSemana({ itens, devs, nomeProjeto, hoje, onOpen, podeMarcar, onMarc
       <h2 className="text-lg font-semibold">Esta semana <span className="text-sm font-normal text-slate-500">({textoSemana(hoje)})</span></h2>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {devs.map((d) => {
-          const meus = itens.filter((i) => i.user_id === d.id).sort((a, b) => SITUACAO_ORDER.indexOf(a.situacao) - SITUACAO_ORDER.indexOf(b.situacao))
+          const meus = itens.filter((i) => pessoasDo(i).includes(d.id)).sort((a, b) => SITUACAO_ORDER.indexOf(a.situacao) - SITUACAO_ORDER.indexOf(b.situacao))
           return (
             <div key={d.id} className="card p-4">
               <p className="mb-2 font-medium">{d.nome}</p>

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Circle } from 'lucide-react'
+import { Check, Circle, Users } from 'lucide-react'
 import clsx from 'clsx'
 import { formatHours } from '@/lib/utils'
-import { SITUACAO_LABEL, corDoProjeto, diaDaSemana, diaMes, segundaDe, somaDias, somaUteis, textoPeriodo, textoSemana, type Coluna } from './semanas'
+import { SITUACAO_LABEL, corDoProjeto, diaDaSemana, diaMes, pessoasDo, segundaDe, somaDias, somaUteis, textoPeriodo, textoSemana, type Coluna } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
 interface Props {
@@ -20,6 +20,8 @@ interface Props {
   /** Versão para o PDF: sem interação e sem cores de tema escuro. */
   impressao?: boolean
   podeEditarLinha?: (userId: string) => boolean
+  /** Quem pode mexer no item (dono, quem divide com ele ou admin). */
+  podeEditarItem?: (it: CronogramaItem) => boolean
   /** Dias escolhidos arrastando na linha da pessoa (ou clicando no cabeçalho da semana). */
   onSelecionar?: (userId: string, ini: string, fim: string) => void
   onSemana?: (ini: string, fim: string) => void
@@ -28,7 +30,7 @@ interface Props {
   onAlterar?: (it: CronogramaItem, patch: Alteracao) => void
 }
 
-export type Alteracao = Partial<Pick<CronogramaItem, 'user_id' | 'data_inicio' | 'data_fim' | 'situacao'>>
+export type Alteracao = Partial<Pick<CronogramaItem, 'user_id' | 'outros' | 'data_inicio' | 'data_fim' | 'situacao'>>
 
 interface Selecao { userId: string; a: number; b: number }
 
@@ -48,14 +50,15 @@ function alvo(x: number, y: number) {
 function destino(a: Arraste) {
   const delta = a.col - a.col0
   const { it } = a
-  if (a.tipo === 'mover') return { user_id: a.user, data_inicio: somaUteis(it.data_inicio, delta), data_fim: somaUteis(it.data_fim, delta) }
-  if (a.tipo === 'ini') { const ini = somaUteis(it.data_inicio, delta); return { user_id: it.user_id, data_inicio: ini > it.data_fim ? it.data_fim : ini, data_fim: it.data_fim } }
+  // "para": em qual linha (pessoa) o bloco cai. Esticar não troca de pessoa.
+  if (a.tipo === 'mover') return { para: a.user, data_inicio: somaUteis(it.data_inicio, delta), data_fim: somaUteis(it.data_fim, delta) }
+  if (a.tipo === 'ini') { const ini = somaUteis(it.data_inicio, delta); return { para: a.user0, data_inicio: ini > it.data_fim ? it.data_fim : ini, data_fim: it.data_fim } }
   const fim = somaUteis(it.data_fim, delta)
-  return { user_id: it.user_id, data_inicio: it.data_inicio, data_fim: fim < it.data_inicio ? it.data_inicio : fim }
+  return { para: a.user0, data_inicio: it.data_inicio, data_fim: fim < it.data_inicio ? it.data_inicio : fim }
 }
 
 /** Grade do cronograma: uma linha por pessoa, colunas de dias (ou semanas), blocos por item. */
-export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, altura, impressao, podeEditarLinha, onSelecionar, onSemana, onAbrir, onAlterar }: Props) {
+export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, altura, impressao, podeEditarLinha, podeEditarItem, onSelecionar, onSemana, onAbrir, onAlterar }: Props) {
   const total = cols.length
   const inicio = cols[0]!.ini
   const fim = cols[total - 1]!.fim
@@ -94,13 +97,14 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
   const [arr, setArr] = useState<Arraste | null>(null)
   const arrRef = useRef<Arraste | null>(null)
   arrRef.current = arr
-  function comecarArraste(e: React.PointerEvent, it: CronogramaItem, tipo: Arraste['tipo']) {
+  /** linha = pessoa da linha onde o bloco foi pego (numa tarefa dividida, só ela troca). */
+  function comecarArraste(e: React.PointerEvent, it: CronogramaItem, tipo: Arraste['tipo'], linha: string) {
     if (e.button !== 0) return
     e.stopPropagation()
     e.preventDefault()
     const t = alvo(e.clientX, e.clientY)
     if (!t) return
-    setArr({ it, tipo, col0: t.col, user0: it.user_id, x0: e.clientX, y0: e.clientY, col: t.col, user: it.user_id, moveu: false })
+    setArr({ it, tipo, col0: t.col, user0: linha, x0: e.clientX, y0: e.clientY, col: t.col, user: linha, moveu: false })
   }
   useEffect(() => {
     if (!arr) return
@@ -120,7 +124,11 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
       if (!a.moveu) { if (a.tipo === 'mover') onAbrir?.(a.it); return }
       const d = destino(a)
       const patch: Alteracao = {}
-      if (d.user_id !== a.it.user_id) patch.user_id = d.user_id
+      if (d.para !== a.user0) {
+        const pessoas = [...new Set(pessoasDo(a.it).map((p) => (p === a.user0 ? d.para : p)))]
+        if (pessoas[0] !== a.it.user_id) patch.user_id = pessoas[0]
+        patch.outros = pessoas.slice(1)
+      }
       if (d.data_inicio !== a.it.data_inicio) patch.data_inicio = d.data_inicio
       if (d.data_fim !== a.it.data_fim) patch.data_fim = d.data_fim
       if (Object.keys(patch).length) onAlterar?.(a.it, patch)
@@ -196,7 +204,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
       </div>
 
       {devs.map((d) => {
-        const meus = itens.filter((i) => i.user_id === d.id)
+        const meus = itens.filter((i) => pessoasDo(i).includes(d.id))
           .map((it) => ({ it, ...indice(it) })).filter((m) => m.a <= m.b)
           .sort((x, y) => x.a - y.a || y.b - x.b)
         // Itens que se cruzam vão para faixas diferentes.
@@ -227,7 +235,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
               <div className="pointer-events-none z-10 rounded-md border-2 border-dashed border-brand bg-brand/20"
                 style={{ gridColumn: `${minhaSel.a + 2} / ${minhaSel.b + 3}`, gridRow: `1 / span ${nFaixas}` }} />
             )}
-            {previa && previa.user_id === d.id && (() => {
+            {previa && previa.para === d.id && (() => {
               const { a, b } = indice(previa)
               if (a > b) return null
               return (
@@ -241,34 +249,37 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
               const cor = corDoProjeto(it.project_id)
               const proj = it.project_id ? nomeProjeto.get(it.project_id) : null
               const Tag = impressao ? 'div' : 'button'
-              const mexe = !impressao && Boolean(onAlterar) && Boolean(podeEditarLinha?.(it.user_id))
+              const mexe = !impressao && Boolean(onAlterar) && Boolean(podeEditarItem?.(it))
               const feito = it.situacao === 'feito'
+              const com = pessoasDo(it).filter((p) => p !== d.id).map((p) => (devs.find((x) => x.id === p)?.nome ?? '').split(' ')[0]).filter(Boolean)
+              const comTexto = com.length ? `com ${com.join(' e ')}` : ''
               return (
                 <Tag key={it.id} {...(impressao ? {} : {
                   type: 'button' as const,
                   // Clique pelo teclado (detail 0) abre; com o mouse quem decide é o soltar do arraste.
                   onClick: (e: React.MouseEvent) => { if (e.detail === 0) onAbrir?.(it) },
-                  onPointerDown: (e: React.PointerEvent) => mexe ? comecarArraste(e, it, 'mover') : e.stopPropagation(),
+                  onPointerDown: (e: React.PointerEvent) => mexe ? comecarArraste(e, it, 'mover', d.id) : e.stopPropagation(),
                   onPointerUp: mexe ? undefined : () => onAbrir?.(it),
                 })}
-                  title={`${it.titulo}${proj ? ` · ${proj}` : ''} · ${SITUACAO_LABEL[it.situacao]} · ${textoPeriodo(it.data_inicio, it.data_fim)}${it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}`}
+                  title={`${it.titulo}${proj ? ` · ${proj}` : ''}${comTexto ? ` · ${comTexto}` : ''} · ${SITUACAO_LABEL[it.situacao]} · ${textoPeriodo(it.data_inicio, it.data_fim)}${it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}`}
                   className={clsx('group relative z-10 mx-0.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md px-2 text-left text-white shadow-sm',
-                    impressao ? 'text-[9px]' : 'transition hover:brightness-110', mexe && 'cursor-grab', arr?.moveu && arr.it.id === it.id && 'opacity-30',
+                    impressao ? 'text-[9px]' : 'transition hover:brightness-110', mexe && 'cursor-grab', arr?.moveu && arr.it.id === it.id && arr.user0 === d.id && 'opacity-30',
                     it.situacao === 'feito' && 'opacity-60', it.situacao === 'adiado' && 'opacity-50 line-through',
                     it.situacao === 'em_andamento' && 'ring-2 ring-offset-1 ring-offset-white dark:ring-offset-slate-900',
                     it.data_inicio < inicio && 'rounded-l-none', it.data_fim > fim && 'rounded-r-none')}
                   style={{ gridColumn: `${a + 2} / ${b + 3}`, gridRow: faixa + 1, background: cor, ['--tw-ring-color' as string]: cor }}>
                   <span className={clsx('flex min-w-0 items-center gap-1 font-semibold', !impressao && 'text-xs')}>
                     {it.situacao === 'feito' && <Check size={impressao ? 9 : 12} className="shrink-0" />}
+                    {com.length > 0 && <Users size={impressao ? 9 : 12} className="shrink-0" aria-label={comTexto} />}
                     <span className="truncate">{it.titulo}</span>
                   </span>
-                  {!compacto && !impressao && proj && <span className="truncate text-[11px] text-white/85">{proj}</span>}
+                  {!compacto && !impressao && (proj || comTexto) && <span className="truncate text-[11px] text-white/85">{[proj, comTexto].filter(Boolean).join(' · ')}</span>}
                   {mexe && (
                     <>
                       <span aria-hidden className="absolute inset-y-0 left-0 w-2 cursor-ew-resize opacity-0 transition group-hover:bg-white/40 group-hover:opacity-100"
-                        onPointerDown={(e) => comecarArraste(e, it, 'ini')} />
+                        onPointerDown={(e) => comecarArraste(e, it, 'ini', d.id)} />
                       <span aria-hidden className="absolute inset-y-0 right-0 w-2 cursor-ew-resize opacity-0 transition group-hover:bg-white/40 group-hover:opacity-100"
-                        onPointerDown={(e) => comecarArraste(e, it, 'fim')} />
+                        onPointerDown={(e) => comecarArraste(e, it, 'fim', d.id)} />
                       <span role="checkbox" aria-checked={feito} aria-label={feito ? 'Desmarcar como feito' : 'Marcar como feito'} title={feito ? 'Desmarcar como feito' : 'Marcar como feito'}
                         className={clsx('absolute right-2.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-black/25 transition hover:bg-black/40',
                           'opacity-0 group-hover:opacity-100')}

@@ -23,6 +23,7 @@ interface Props {
   onBorda: (lado: 'antes' | 'depois') => void
   cheia?: boolean
   podeEditarLinha: (userId: string) => boolean
+  podeEditarItem: (it: CronogramaItem) => boolean
   onSelecionar: (userId: string, ini: string, fim: string) => void
   onSemana?: (ini: string, fim: string) => void
   onAbrir: (it: CronogramaItem) => void

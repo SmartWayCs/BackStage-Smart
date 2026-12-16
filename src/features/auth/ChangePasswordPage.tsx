@@ -19,6 +19,7 @@ function friendly(message: string) {
 export function ChangePasswordPage() {
   const { session, profile, loading, signOut, reloadProfile } = useAuth()
   const navigate = useNavigate()
+  const [atual, setAtual] = useState('')
   const [senha, setSenha] = useState('')
   const [confirma, setConfirma] = useState('')
   const [show, setShow] = useState(false)
@@ -31,12 +32,17 @@ export function ChangePasswordPage() {
   const forced = Boolean(profile?.must_change_password)
   const okRules = RULES.map((r) => r.test(senha))
   const match = senha.length > 0 && senha === confirma
-  const valid = okRules.every(Boolean) && match
+  const valid = okRules.every(Boolean) && match && (forced || atual.length > 0)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!valid) return
     setBusy(true); setError(null)
+    // Fora do primeiro acesso, confere a senha atual antes de trocar.
+    if (!forced) {
+      const { error: atualError } = await supabase.auth.signInWithPassword({ email: session!.user.email!, password: atual })
+      if (atualError) { setBusy(false); setError('A senha atual está incorreta.'); return }
+    }
     const { error: updateError } = await supabase.auth.updateUser({ password: senha })
     if (updateError) { setBusy(false); setError(friendly(updateError.message)); return }
     const { error: flagError } = await supabase.rpc('complete_password_change')
@@ -67,9 +73,15 @@ export function ChangePasswordPage() {
           </p>
         )}
 
+        {!forced && (
+          <label className="block space-y-1.5 text-sm font-medium"><span>Senha atual</span>
+            <input className="input h-11" type={show ? 'text' : 'password'} required autoFocus autoComplete="current-password"
+              value={atual} onChange={(e) => setAtual(e.target.value)} />
+          </label>
+        )}
         <label className="block space-y-1.5 text-sm font-medium"><span>Nova senha</span>
           <span className="relative block">
-            <input className="input h-11 pr-11" type={show ? 'text' : 'password'} required autoFocus autoComplete="new-password"
+            <input className="input h-11 pr-11" type={show ? 'text' : 'password'} required autoFocus={forced} autoComplete="new-password"
               value={senha} onChange={(e) => setSenha(e.target.value)} />
             <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">

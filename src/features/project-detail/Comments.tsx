@@ -73,14 +73,14 @@ export function Comments({ projectId }: { projectId: string }) {
       {isLoading && <p className="text-sm text-slate-500">Carregando…</p>}
       <ul className="mb-3 space-y-3">
         {data?.map((c) => {
-          const author = profileMap.get(c.autor_id)
+          const author = c.autor_id ? profileMap.get(c.autor_id) : undefined
           const mine = c.autor_id === profile?.id
           return (
             <li key={c.id} className="row-hover -mx-2 flex gap-2 rounded-md p-2 text-sm">
               <Avatar nome={author?.nome ?? '?'} src={author?.avatar_url} size={28} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2">
-                  <strong>{author?.nome ?? 'Usuário'}</strong>
+                  <strong>{author?.nome ?? (c.autor_id ? 'Usuário' : 'Usuário removido')}</strong>
                   <span className="text-xs text-slate-500">{timeAgo(c.created_at)}</span>
                   {(mine || profile?.role === 'admin') && (
                     <button className="ml-auto text-slate-400 hover:text-red-600" aria-label="Excluir comentário" onClick={() => remove.mutate(c.id)}><Trash2 size={13} /></button>

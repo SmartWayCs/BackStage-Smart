@@ -16,6 +16,7 @@ import { useAttachments, useStageMutations, useStages } from './api'
 import { StageDialog } from './StageDialog'
 import { StageView } from './StageView'
 import { StageKanban } from './StageKanban'
+import { MemberPicker } from '@/features/projects/MemberPicker'
 import type { EtapaStatus, Stage } from '@/types/database.types'
 
 /** Envolve o card para poder arrastá-lo e reordenar as etapas. */
@@ -41,6 +42,10 @@ export function StageBoard({ projectId }: { projectId: string }) {
   const [filter, setFilter] = useState<EtapaStatus | 'todas'>('todas')
   const [adding, setAdding] = useState<string | null>(null)
   const [newStatus, setNewStatus] = useState<EtapaStatus>('planejamento')
+  const [novoIni, setNovoIni] = useState('')
+  const [novoFim, setNovoFim] = useState('')
+  const [novosResp, setNovosResp] = useState<string[]>([])
+  const novoInvertido = Boolean(novoIni && novoFim && novoFim < novoIni)
   const [params] = useSearchParams()
   const [openId, setOpenId] = useState<string | null>(() => params.get('etapa')) // apresentação (só leitura); ?etapa= abre direto
   const [editId, setEditId] = useState<string | null>(null) // formulário de edição
@@ -89,9 +94,10 @@ export function StageBoard({ projectId }: { projectId: string }) {
   function add(e: FormEvent) {
     e.preventDefault()
     const nome = (adding ?? '').trim()
-    if (!nome) return
+    if (!nome || !novoIni || !novoFim || novoInvertido || !novosResp.length) return
     const last = Math.max(0, ...stages.map((s) => s.posicao))
-    create.mutate({ nome, posicao: last + 1000, status: newStatus }, { onSuccess: () => setAdding(null) })
+    create.mutate({ nome, posicao: last + 1000, status: newStatus, data_inicio: novoIni, prazo: novoFim, responsaveis: novosResp },
+      { onSuccess: () => { setAdding(null); setNovoIni(''); setNovoFim(''); setNovosResp([]) } })
   }
 
   return (
@@ -117,12 +123,25 @@ export function StageBoard({ projectId }: { projectId: string }) {
       </div>
 
       {canEdit && adding !== null && (
-        <form onSubmit={add} className="card flex flex-wrap items-center gap-2 p-3">
-          <input className="input min-w-52 flex-1" autoFocus placeholder="Nome da etapa (ex.: Desenvolvimento do MVP)…" value={adding}
-            onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setAdding(null) }} />
-          <StatusTag value={newStatus} onChange={setNewStatus} />
-          <button className="btn-primary" disabled={!adding.trim() || create.isPending}>Criar etapa</button>
-          <button type="button" className="btn-ghost" onClick={() => setAdding(null)}>Cancelar</button>
+        <form onSubmit={add} className="card space-y-3 p-3" onKeyDown={(e) => { if (e.key === 'Escape') setAdding(null) }}>
+          <div className="flex flex-wrap items-center gap-2">
+            <input className="input min-w-52 flex-1" autoFocus required placeholder="Nome da etapa (ex.: Desenvolvimento do MVP)…" value={adding}
+              onChange={(e) => setAdding(e.target.value)} />
+            <StatusTag value={newStatus} onChange={setNewStatus} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-[10rem_10rem_1fr]">
+            <label className="block space-y-1 text-sm"><span>Início *</span>
+              <input className="input" type="date" required value={novoIni} onChange={(e) => setNovoIni(e.target.value)} /></label>
+            <label className="block space-y-1 text-sm"><span>Fim *</span>
+              <input className="input" type="date" required min={novoIni || undefined} value={novoFim} onChange={(e) => setNovoFim(e.target.value)} /></label>
+            <div className="space-y-1 text-sm"><span>Responsáveis *</span><MemberPicker value={novosResp} onChange={setNovosResp} /></div>
+          </div>
+          {novoInvertido && <p className="text-xs text-red-600">O fim não pode ser antes do início.</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="mr-auto text-xs text-slate-500">A etapa entra no Cronograma de cada responsável nessas datas.</p>
+            <button type="button" className="btn-ghost" onClick={() => setAdding(null)}>Cancelar</button>
+            <button className="btn-primary" disabled={!adding.trim() || !novoIni || !novoFim || novoInvertido || !novosResp.length || create.isPending}>Criar etapa</button>
+          </div>
         </form>
       )}
 

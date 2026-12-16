@@ -35,7 +35,10 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
   const [titulo, setTitulo] = useState(base?.titulo ?? '')
   const [descricao, setDescricao] = useState(base?.descricao ?? '')
   const [projectId, setProjectId] = useState(base?.project_id ?? '')
-  const [stageId, setStageId] = useState(base?.stage_id ?? '')
+  // A cópia não leva a etapa: cada etapa tem uma tarefa só no cronograma.
+  const [stageId, setStageId] = useState(copiaDe ? '' : base?.stage_id ?? '')
+  // Só as etapas criadas com o Cronograma ligado (no_cronograma) andam juntas; as antigas ficam como estavam.
+  const ligada = Boolean(item?.stage_id && stages.find((s) => s.id === item.stage_id)?.no_cronograma)
   const [ini, setIni] = useState(base?.data_inicio ?? novo?.ini ?? todayISO())
   const [fim, setFim] = useState(base?.data_fim ?? novo?.fim ?? ini)
   const [horas, setHoras] = useState(base?.horas_previstas?.toString() ?? '')
@@ -51,7 +54,7 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
   }
   const invertido = Boolean(ini && fim && fim < ini)
   const uteis = ini && fim && !invertido ? diasUteis(ini, fim) : 0
-  const etapas = stages.filter((s) => s.project_id === projectId)
+  const etapas = stages.filter((s) => s.project_id === projectId && (!s.no_cronograma || s.id === stageId))
 
   function escolherEtapa(id: string) {
     setStageId(id)
@@ -83,6 +86,11 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
   return (
     <Dialog title={item ? (podeEditar ? 'Editar item do cronograma' : item.titulo) : copiaDe ? 'Cópia do item' : 'Novo item do cronograma'} onClose={onClose} wide>
       {copiaDe && <p className="mb-3 rounded-md bg-brand/10 px-3 py-2 text-sm text-brand">Cópia de “{copiaDe.titulo}”. Ajuste o que precisar (data, pessoas…) e salve para criar.</p>}
+      {ligada && podeEditar && (
+        <p className="mb-3 rounded-md bg-brand/10 px-3 py-2 text-sm text-brand">
+          Esta tarefa é a etapa do projeto. O que mudar aqui (datas, pessoas, situação, horas, nome) muda na etapa também.
+        </p>
+      )}
       <form onSubmit={submit} className="space-y-4">
         <fieldset disabled={!podeEditar} className="grid gap-3 sm:grid-cols-2">
           <label className={`${label} sm:col-span-2`}><span>O que vai ser feito *</span>
@@ -108,11 +116,11 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
               {SITUACAO_ORDER.map((s) => <option key={s} value={s}>{SITUACAO_LABEL[s]}</option>)}</select></label>
 
           <label className={label}><span>Projeto (opcional)</span>
-            <select className="input" value={projectId} onChange={(e) => { setProjectId(e.target.value); setStageId('') }}>
+            <select className="input" value={projectId} onChange={(e) => { setProjectId(e.target.value); setStageId('') }} disabled={ligada || !podeEditar}>
               <option value="">Sem projeto</option>
               {[...projects].sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
           <label className={label}><span>Etapa (opcional)</span>
-            <select className="input" value={stageId} onChange={(e) => escolherEtapa(e.target.value)} disabled={!projectId || !podeEditar}>
+            <select className="input" value={stageId} onChange={(e) => escolherEtapa(e.target.value)} disabled={ligada || !projectId || !podeEditar}>
               <option value="">{projectId ? 'Sem etapa' : 'Escolha um projeto antes'}</option>
               {etapas.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
 
@@ -135,7 +143,9 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
         <div className="flex items-center justify-between gap-2">
           {item && podeEditar
             ? <span className="flex gap-1">
-                <button type="button" className="btn-ghost text-red-600" onClick={excluir}><Trash2 size={15} />Excluir</button>
+                {ligada
+                  ? <span className="self-center text-xs text-slate-500">Para tirar do cronograma, exclua a etapa no projeto.</span>
+                  : <button type="button" className="btn-ghost text-red-600" onClick={excluir}><Trash2 size={15} />Excluir</button>}
                 {onDuplicar && <button type="button" className="btn-ghost" onClick={() => onDuplicar(item)}><Copy size={15} />Duplicar</button>}
               </span>
             : <span />}

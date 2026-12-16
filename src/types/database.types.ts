@@ -10,6 +10,7 @@ export type PedidoUrgencia = 'baixa' | 'media' | 'alta' | 'urgente'
 export type ProjetoModo = 'desenvolvimento' | 'manutencao'
 export type RiscoNivel = 'baixo' | 'medio' | 'alto'
 export type Priority = 'neutra' | 'baixa' | 'media' | 'alta' | 'urgente'
+export type CronogramaSituacao = 'planejado' | 'em_andamento' | 'feito' | 'adiado'
 
 type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -83,6 +84,12 @@ export interface Database {
         id: string; project_id: string; arquivo_url: string; nome: string
         enviado_por: string | null; stage_id: string | null; created_at: string
       }, 'project_id' | 'arquivo_url' | 'nome'>
+      cronograma_itens: Table<{
+        id: string; user_id: string; titulo: string; descricao: string | null
+        project_id: string | null; stage_id: string | null; semana_inicio: string; semana_fim: string
+        horas_previstas: number | null; situacao: CronogramaSituacao; criado_por: string | null
+        created_at: string; updated_at: string
+      }, 'user_id' | 'titulo' | 'semana_inicio' | 'semana_fim'>
       activity_log: Table<{
         id: string; project_id: string | null; usuario_id: string | null
         acao: string; detalhes: Json; created_at: string
@@ -115,6 +122,7 @@ export interface Database {
       pedido_status: PedidoStatus
       pedido_urgencia: PedidoUrgencia
       pedido_tipo: PedidoTipo
+      cronograma_situacao: CronogramaSituacao
     }
     CompositeTypes: Record<string, never>
   }
@@ -132,3 +140,4 @@ export type Comment = Database['public']['Tables']['comments']['Row']
 export type Attachment = Database['public']['Tables']['attachments']['Row']
 export type Activity = Database['public']['Tables']['activity_log']['Row']
 export type Profile = Database['public']['Tables']['profiles']['Row']
+export type CronogramaItem = Database['public']['Tables']['cronograma_itens']['Row']

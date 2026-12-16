@@ -16,6 +16,7 @@ import { ProjectPage } from '@/features/project-detail/ProjectPage'
 import { UsersPage } from '@/features/admin/UsersPage'
 import { MyStagesPage } from '@/features/projects/MyStagesPage'
 import { GanttPage } from '@/features/projects/GanttPage'
+import { CronogramaPage } from '@/features/cronograma/CronogramaPage'
 import { ReportPage } from '@/features/projects/ReportPage'
 import { BoardPage } from '@/features/projects/BoardPage'
 import { CalendarPage } from '@/features/projects/CalendarPage'
@@ -43,7 +44,8 @@ export default function App() {
                 <Route path="pedidos/:id" element={<RequestPage />} />
                 <Route path="novidades" element={<NovidadesPage />} />
                 <Route path="minhas-etapas" element={<MyStagesPage />} />
-                <Route path="cronograma" element={<GanttPage />} />
+                <Route path="cronograma" element={<CronogramaPage />} />
+                <Route path="planejamento" element={<GanttPage />} />
                 <Route path="relatorio" element={<ReportPage />} />
                 <Route path="projetos/:id" element={<ProjectPage />} />
                 <Route path="dashboard" element={<Suspense fallback={<p className="text-sm text-slate-500">Carregando…</p>}><DashboardPage /></Suspense>} />

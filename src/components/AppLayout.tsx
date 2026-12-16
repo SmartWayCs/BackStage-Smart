@@ -15,7 +15,7 @@ const ROLE_LABEL = { ti: 'TI', supervisao: 'Supervisão', admin: 'Admin' } as co
 const iconBtn = 'inline-flex items-center justify-center rounded-md px-2.5 py-2 text-white/80 transition duration-200 hover:bg-white/15 hover:text-white active:scale-95'
 
 const MORE: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: '/cronograma', label: 'Cronograma', icon: CalendarRange },
+  { to: '/planejamento', label: 'Planejamento', icon: CalendarRange },
   { to: '/calendario', label: 'Calendário', icon: CalendarDays },
   { to: '/relatorio', label: 'Relatório', icon: FileText },
   { to: '/tv', label: 'Modo TV', icon: Tv },
@@ -85,6 +85,7 @@ export function AppLayout() {
             <NavLink to="/quadro" className={link}>Quadro</NavLink>
             <NavLink to="/pedidos" className={link}>Pedidos{novos > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[11px] font-bold text-navy-950" aria-label={canEdit ? `${novos} novos` : `${novos} esperando você`}>{novos}</span>}</NavLink>
             <NavLink to="/minhas-etapas" className={link}>Minhas etapas</NavLink>
+            <NavLink to="/cronograma" className={link}>Cronograma</NavLink>
             <NavLink to="/dashboard" className={link}>Dashboard</NavLink>
             <NavLink to="/novidades" className={link}>Novidades</NavLink>
             <MoreMenu isAdmin={isAdmin} />

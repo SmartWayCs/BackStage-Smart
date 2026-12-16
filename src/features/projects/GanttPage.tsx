@@ -4,7 +4,7 @@ import { Gantt, type GanttRow } from '@/components/Gantt'
 import { isProjectDone } from '@/lib/utils'
 import { useAllStages, useProjects } from './api'
 
-/** Cronograma de todos os projetos: uma barra por projeto, e opcionalmente as etapas de cada um. */
+/** Planejamento de todos os projetos: uma barra por projeto, e opcionalmente as etapas de cada um. */
 export function GanttPage() {
   const projects = useProjects()
   const stages = useAllStages()
@@ -30,7 +30,7 @@ export function GanttPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Visão geral</p>
-          <h1 className="text-3xl font-bold tracking-tight">Cronograma</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Planejamento</h1>
         </div>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={withStages} onChange={(e) => setWithStages(e.target.checked)} />Mostrar etapas</label>

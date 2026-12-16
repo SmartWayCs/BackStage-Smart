@@ -36,9 +36,9 @@ export function LinhaDoTempo({ cols, diasVisiveis, ancora, onAncora, pulo, onBor
   const [largTela, setLargTela] = useState(1200)
   const largura = Math.max(22, Math.floor((largTela - COL_NOME) / diasVisiveis))
   const indiceDe = (dia: string) => Math.max(0, cols.findIndex((c) => c.ini >= dia))
-  // O que está na tela, com uma tela de folga para cada lado (a altura das linhas segue isso).
+  // Só o que está na tela conta para a altura das linhas.
   const iAncora = indiceDe(ancora)
-  const janela = { a: iAncora - diasVisiveis, b: iAncora + diasVisiveis * 2 }
+  const janela = { a: iAncora, b: iAncora + diasVisiveis - 1 }
 
   // Largura disponível -> largura de cada dia.
   useLayoutEffect(() => {

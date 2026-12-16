@@ -36,6 +36,9 @@ export function LinhaDoTempo({ cols, diasVisiveis, ancora, onAncora, pulo, onBor
   const [largTela, setLargTela] = useState(1200)
   const largura = Math.max(22, Math.floor((largTela - COL_NOME) / diasVisiveis))
   const indiceDe = (dia: string) => Math.max(0, cols.findIndex((c) => c.ini >= dia))
+  // O que está na tela, com uma tela de folga para cada lado (a altura das linhas segue isso).
+  const iAncora = indiceDe(ancora)
+  const janela = { a: iAncora - diasVisiveis, b: iAncora + diasVisiveis * 2 }
 
   // Largura disponível -> largura de cada dia.
   useLayoutEffect(() => {
@@ -118,7 +121,7 @@ export function LinhaDoTempo({ cols, diasVisiveis, ancora, onAncora, pulo, onBor
   return (
     <div ref={ref} onScroll={rolou} onPointerDown={agarrar}
       className={cheia ? 'card min-h-0 flex-1 overflow-auto' : 'card overflow-x-auto'}>
-      <Grade cols={cols} modo="dia" largura={largura} podeEditarLinha={podeEditarLinha} {...grade} />
+      <Grade cols={cols} modo="dia" largura={largura} podeEditarLinha={podeEditarLinha} janela={janela} {...grade} />
     </div>
   )
 }

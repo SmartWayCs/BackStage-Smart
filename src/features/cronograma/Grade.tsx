@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useAllStages } from '@/features/projects/api'
 import { Check, Circle, Users } from 'lucide-react'
 import clsx from 'clsx'
 import { formatHours } from '@/lib/utils'
-import { ESTADO_COR, ESTADO_LABEL, corDoProjeto, estadoDo, diaDaSemana, diaMes, pessoasDo, segundaDe, somaDias, somaUteis, textoPeriodo, textoSemana, type Coluna } from './semanas'
+import { ESTADO_CLASS, ESTADO_COR, ESTADO_LABEL, corDoProjeto, diasUteis, estadoDo, diaDaSemana, diaMes, pessoasDo, segundaDe, somaDias, somaUteis, textoPeriodo, textoSemana, type Coluna } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
 interface Props {
@@ -28,6 +30,8 @@ interface Props {
   onAbrir?: (it: CronogramaItem) => void
   /** Mudança feita direto na grade: mover, esticar ou concluir. */
   onAlterar?: (it: CronogramaItem, patch: Alteracao) => void
+  /** Colunas que estão na tela (com folga): só elas contam para a altura das linhas. */
+  janela?: { a: number; b: number }
 }
 
 export type Alteracao = Partial<Pick<CronogramaItem, 'user_id' | 'outros' | 'data_inicio' | 'data_fim' | 'situacao'>>
@@ -58,7 +62,17 @@ function destino(a: Arraste) {
 }
 
 /** Grade do cronograma: uma linha por pessoa, colunas de dias (ou semanas), blocos por item. */
-export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, altura, impressao, podeEditarLinha, podeEditarItem, onSelecionar, onSemana, onAbrir, onAlterar }: Props) {
+export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, altura, impressao, podeEditarLinha, podeEditarItem, onSelecionar, onSemana, onAbrir, onAlterar, janela }: Props) {
+  const etapas = useAllStages().data
+  const nomeEtapa = useMemo(() => new Map((etapas ?? []).map((e) => [e.id, e.nome])), [etapas])
+  const nomeDe = (id: string) => devs.find((x) => x.id === id)?.nome ?? 'Usuário removido'
+
+  // ---------- cartão ao passar o mouse ----------
+  const [cartao, setCartao] = useState<{ it: CronogramaItem; r: DOMRect } | null>(null)
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const mostrar = (it: CronogramaItem, el: HTMLElement) => { clearTimeout(espera.current); espera.current = setTimeout(() => setCartao({ it, r: el.getBoundingClientRect() }), 150) }
+  const esconder = () => { clearTimeout(espera.current); setCartao(null) }
+  useEffect(() => () => clearTimeout(espera.current), [])
   const total = cols.length
   const inicio = cols[0]!.ini
   const fim = cols[total - 1]!.fim
@@ -100,6 +114,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
   /** linha = pessoa da linha onde o bloco foi pego (numa tarefa dividida, só ela troca). */
   function comecarArraste(e: React.PointerEvent, it: CronogramaItem, tipo: Arraste['tipo'], linha: string) {
     if (e.button !== 0) return
+    esconder()
     e.stopPropagation()
     e.preventDefault()
     const t = alvo(e.clientX, e.clientY)
@@ -205,7 +220,9 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
 
       {devs.map((d) => {
         const meus = itens.filter((i) => pessoasDo(i).includes(d.id))
-          .map((it) => ({ it, ...indice(it) })).filter((m) => m.a <= m.b)
+          .map((it) => ({ it, ...indice(it) }))
+          // Só o que aparece na tela (com folga) ocupa faixa: a linha não fica alta por causa de outros meses.
+          .filter((m) => m.a <= m.b && (!janela || (m.b >= janela.a && m.a <= janela.b)))
           .sort((x, y) => x.a - y.a || y.b - x.b)
         // Itens que se cruzam vão para faixas diferentes.
         const fimFaixa: number[] = []
@@ -223,7 +240,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
             <div data-nome className={clsx('flex flex-col justify-center border-r px-3', borda, impressao ? 'bg-white' : 'sticky left-0 z-20 bg-white dark:bg-slate-900')}
               style={{ gridColumn: 1, gridRow: `1 / span ${nFaixas}`, marginBlock: -6 }}>
               <span className={clsx('truncate font-semibold', impressao ? 'text-[11px] text-slate-900' : 'text-sm')}>{d.nome}</span>
-              <span className="text-[11px] text-slate-500">{meus.length} {meus.length === 1 ? 'item' : 'itens'}</span>
+              <span className="text-[11px] text-slate-500">{meus.length} {meus.length === 1 ? 'item' : 'itens'}{janela ? ' na tela' : ''}</span>
             </div>
             {cols.map((c, i) => (
               <div key={c.ini} data-col={i} data-user={d.id}
@@ -263,8 +280,11 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                   onClick: (e: React.MouseEvent) => { if (e.detail === 0) onAbrir?.(it) },
                   onPointerDown: (e: React.PointerEvent) => mexe ? comecarArraste(e, it, 'mover', d.id) : e.stopPropagation(),
                   onPointerUp: mexe ? undefined : () => onAbrir?.(it),
+                  onMouseEnter: (e: React.MouseEvent<HTMLElement>) => { if (!arr) mostrar(it, e.currentTarget) },
+                  onMouseLeave: esconder,
+                  'aria-label': `${it.titulo} · ${ESTADO_LABEL[estado]} · ${textoPeriodo(it.data_inicio, it.data_fim)}`,
                 })}
-                  title={`${it.titulo}${proj ? ` · ${proj}` : ''}${comTexto ? ` · ${comTexto}` : ''} · ${ESTADO_LABEL[estado]} · ${textoPeriodo(it.data_inicio, it.data_fim)}${it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}`}
+                  title={impressao ? `${it.titulo}${proj ? ` · ${proj}` : ''}` : undefined}
                   className={clsx('group relative z-10 mx-0.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md px-2 text-left text-white shadow-sm',
                     impressao ? 'text-[9px]' : 'transition hover:brightness-110', mexe && 'cursor-grab', arr?.moveu && arr.it.id === it.id && arr.user0 === d.id && 'opacity-30',
                     it.situacao === 'adiado' && 'line-through',
@@ -275,7 +295,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                     {com.length > 0 && <Users size={impressao ? 9 : 12} className="shrink-0" aria-label={comTexto} />}
                     <span className="truncate">{it.titulo}</span>
                   </span>
-                  {!compacto && !impressao && (proj || comTexto) && <span className="truncate text-[11px] text-white/85">{[proj, comTexto].filter(Boolean).join(' · ')}</span>}
+                  {!compacto && !impressao && <span className="truncate text-[11px] text-white/85">{[textoPeriodo(it.data_inicio, it.data_fim), it.horas_previstas ? formatHours(it.horas_previstas) : '', comTexto].filter(Boolean).join(' · ')}</span>}
                   {mexe && (
                     <>
                       <span aria-hidden className="absolute inset-y-0 left-0 w-2 cursor-ew-resize opacity-0 transition group-hover:bg-white/40 group-hover:opacity-100"
@@ -298,6 +318,37 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
         )
       })}
       {devs.length === 0 && <p className="p-6 text-sm text-slate-500">Nenhum usuário com perfil TI ou Admin.</p>}
+      {cartao && !impressao && createPortal(<Cartao it={cartao.it} r={cartao.r} projeto={cartao.it.project_id ? nomeProjeto.get(cartao.it.project_id) : undefined}
+        etapa={cartao.it.stage_id ? nomeEtapa.get(cartao.it.stage_id) : undefined} pessoas={pessoasDo(cartao.it).map(nomeDe)} />, document.body)}
+    </div>
+  )
+}
+
+/** Cartão com tudo da tarefa, perto do bloco (embaixo, ou em cima se não couber). */
+function Cartao({ it, r, projeto, etapa, pessoas }: { it: CronogramaItem; r: DOMRect; projeto?: string; etapa?: string; pessoas: string[] }) {
+  const estado = estadoDo(it)
+  const larg = 320
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - larg - 8))
+  const embaixo = r.bottom + 220 < window.innerHeight
+  const uteis = diasUteis(it.data_inicio, it.data_fim)
+  return (
+    <div role="tooltip" className="pointer-events-none fixed z-50 animate-fade-in rounded-xl border border-slate-200 bg-white p-3.5 text-sm text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      style={{ left, width: larg, ...(embaixo ? { top: r.bottom + 6 } : { bottom: window.innerHeight - r.top + 6 }) }}>
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <p className={clsx('font-semibold leading-snug', it.situacao === 'adiado' && 'line-through')}>{it.titulo}</p>
+        <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', ESTADO_CLASS[estado])}>{ESTADO_LABEL[estado]}</span>
+      </div>
+      <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-xs">
+        <dt className="text-slate-500">Projeto</dt>
+        <dd className="flex min-w-0 items-center gap-1.5"><span className="size-2.5 shrink-0 rounded-sm" style={{ background: corDoProjeto(it.project_id) }} /><span className="truncate">{projeto ?? 'Sem projeto'}</span></dd>
+        {etapa && <><dt className="text-slate-500">Etapa</dt><dd className="truncate">{etapa}</dd></>}
+        <dt className="text-slate-500">Período</dt>
+        <dd>{textoPeriodo(it.data_inicio, it.data_fim)} · {uteis} {uteis === 1 ? 'dia útil' : 'dias úteis'}</dd>
+        <dt className="text-slate-500">{pessoas.length > 1 ? 'Pessoas' : 'Pessoa'}</dt>
+        <dd>{pessoas.join(', ')}</dd>
+        {it.horas_previstas !== null && <><dt className="text-slate-500">Horas</dt><dd>{formatHours(it.horas_previstas)}</dd></>}
+      </dl>
+      {it.descricao && <p className="mt-2 line-clamp-3 border-t border-slate-100 pt-2 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300">{it.descricao}</p>}
     </div>
   )
 }

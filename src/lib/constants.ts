@@ -16,20 +16,21 @@ export const PRIORITY_COLOR: Record<Priority, string> = {
 }
 
 /** Tags de status de cada etapa. */
-export const ETAPA_STATUS_ORDER: EtapaStatus[] = ['ideia', 'planejamento', 'em_andamento', 'em_pausa', 'concluido']
+export const ETAPA_STATUS_ORDER: EtapaStatus[] = ['ideia', 'planejamento', 'a_fazer', 'em_andamento', 'em_pausa', 'concluido']
 export const ETAPA_STATUS_LABEL: Record<EtapaStatus, string> = {
-  ideia: 'Ideia', planejamento: 'Planejamento', em_andamento: 'Em andamento', em_pausa: 'Em pausa', concluido: 'Concluído',
+  ideia: 'Ideia', planejamento: 'Planejamento', a_fazer: 'A fazer', em_andamento: 'Em andamento', em_pausa: 'Em pausa', concluido: 'Concluído',
 }
 /** Cores da tag (fundo + texto) e do pontinho. */
 export const ETAPA_STATUS_CLASS: Record<EtapaStatus, string> = {
   ideia: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
   planejamento: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300',
+  a_fazer: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
   em_andamento: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
   em_pausa: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
   concluido: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
 }
 export const ETAPA_STATUS_DOT: Record<EtapaStatus, string> = {
-  ideia: 'bg-slate-400', planejamento: 'bg-violet-500', em_andamento: 'bg-brand', em_pausa: 'bg-amber-500', concluido: 'bg-emerald-500',
+  ideia: 'bg-slate-400', planejamento: 'bg-violet-500', a_fazer: 'bg-orange-500', em_andamento: 'bg-brand', em_pausa: 'bg-amber-500', concluido: 'bg-emerald-500',
 }
 
 /** Risco da etapa. */
@@ -42,7 +43,7 @@ export const RISCO_CLASS: Record<RiscoNivel, string> = {
 }
 /** Cores (hex) de cada status, para o cronograma. */
 export const ETAPA_STATUS_HEX: Record<EtapaStatus, string> = {
-  ideia: '#94a3b8', planejamento: '#8b5cf6', em_andamento: '#2563eb', em_pausa: '#f59e0b', concluido: '#10b981',
+  ideia: '#94a3b8', planejamento: '#8b5cf6', a_fazer: '#f97316', em_andamento: '#2563eb', em_pausa: '#f59e0b', concluido: '#10b981',
 }
 
 /** Situação de um pedido feito à TI. */

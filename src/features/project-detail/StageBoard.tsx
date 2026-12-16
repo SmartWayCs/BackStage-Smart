@@ -41,7 +41,7 @@ export function StageBoard({ projectId }: { projectId: string }) {
   const { create, update } = useStageMutations(projectId)
   const [filter, setFilter] = useState<EtapaStatus | 'todas'>('todas')
   const [adding, setAdding] = useState<string | null>(null)
-  const [newStatus, setNewStatus] = useState<EtapaStatus>('planejamento')
+  const [newStatus, setNewStatus] = useState<EtapaStatus>('a_fazer')
   const [novoIni, setNovoIni] = useState('')
   const [novoFim, setNovoFim] = useState('')
   const [novosResp, setNovosResp] = useState<string[]>([])

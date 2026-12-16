@@ -2,7 +2,7 @@
 // Depois de criar o projeto Supabase, regenere com: npm run gen:types
 
 export type UserRole = 'ti' | 'supervisao' | 'admin'
-export type EtapaStatus = 'ideia' | 'planejamento' | 'em_andamento' | 'em_pausa' | 'concluido'
+export type EtapaStatus = 'ideia' | 'planejamento' | 'a_fazer' | 'em_andamento' | 'em_pausa' | 'concluido'
 export type PedidoStatus = 'novo' | 'em_analise' | 'aguardando_info' | 'aprovado' | 'recusado' | 'convertido' | 'resolvido' | 'cancelado'
 export type PedidoTipo = 'erro' | 'melhoria' | 'funcionalidade' | 'acesso' | 'duvida' | 'equipamento'
 export type PedidoAfetados = 'so_eu' | 'setor' | 'varios_setores' | 'empresa'

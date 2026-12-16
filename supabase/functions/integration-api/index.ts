@@ -19,6 +19,7 @@ const fail = (error: string, status = 400) =>
 const STATUS = [
   'ideia',
   'planejamento',
+  'a_fazer',
   'em_andamento',
   'em_pausa',
   'concluido',

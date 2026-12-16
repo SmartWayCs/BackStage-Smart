@@ -144,7 +144,7 @@ export function IntegrationsPage() {
           <ul className="space-y-2 text-sm">
             {ACOES.map(([a, d]) => <li key={a}><code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs dark:bg-slate-800">{a}</code> <span className="text-slate-600 dark:text-slate-300">{d}</span></li>)}
           </ul>
-          <p className="text-xs text-slate-500">status: ideia, planejamento, em_andamento, em_pausa, concluido · prioridade: neutra, baixa, media, alta, urgente · datas: AAAA-MM-DD.</p>
+          <p className="text-xs text-slate-500">status: ideia, planejamento, a_fazer, em_andamento, em_pausa, concluido · prioridade: neutra, baixa, media, alta, urgente · datas: AAAA-MM-DD.</p>
         </section>
 
         <section className="card space-y-4 p-5">

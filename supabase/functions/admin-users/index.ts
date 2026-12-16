@@ -1,6 +1,6 @@
-// Edge Function: gestão de usuários pelo admin (criar, editar, redefinir senha, excluir).
+// Edge Function: gestão de usuários pela TI (criar, editar, redefinir senha, excluir).
 // Roda no servidor do Supabase com a service role (que nunca vai para o navegador)
-// e só aceita chamadas de quem é admin.
+// e só aceita chamadas de quem é da TI.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const cors = {
@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 const fail = (error: string, status = 400) => json({ error }, status)
 
-const ROLES = ['ti', 'supervisao', 'admin']
+const ROLES = ['ti', 'supervisao']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const USERNAME = /^[a-z0-9._-]{3,30}$/
 
@@ -23,13 +23,13 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   })
 
-  // 1) Quem está chamando? Precisa ser admin.
+  // 1) Quem está chamando? Precisa ser da TI (a TI administra o app).
   const token = req.headers.get('Authorization')?.replace('Bearer ', '')
   if (!token) return fail('Não autenticado', 401)
   const { data: caller, error: callerError } = await admin.auth.getUser(token)
   if (callerError || !caller.user) return fail('Sessão inválida', 401)
   const { data: me } = await admin.from('profiles').select('role').eq('id', caller.user.id).single()
-  if (me?.role !== 'admin') return fail('Apenas administradores podem gerenciar usuários', 403)
+  if (me?.role !== 'ti') return fail('Apenas a TI pode gerenciar usuários', 403)
 
   // 2) O que ele quer fazer?
   // deno-lint-ignore no-explicit-any
@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
     if (!EMAIL.test(email)) return fail('E-mail inválido')
     if (!USERNAME.test(username)) return fail('Usuário inválido: use de 3 a 30 letras minúsculas, números, ponto, hífen ou _')
     if (!ROLES.includes(role)) return fail('Perfil inválido')
-    if (id === caller.user.id && role !== 'admin') return fail('Você não pode remover o seu próprio acesso de administrador')
+    if (id === caller.user.id && role !== 'ti') return fail('Você não pode tirar o seu próprio acesso de TI')
     if (await usernameTaken(username, id)) return fail('Esse nome de usuário já está em uso')
 
     const { error } = await admin.auth.admin.updateUserById(id, {
@@ -116,9 +116,9 @@ Deno.serve(async (req) => {
     if (id === caller.user.id) return fail('Você não pode excluir a sua própria conta')
     const { data: alvo } = await admin.from('profiles').select('role').eq('id', id).maybeSingle()
     if (!alvo) return fail('Usuário não encontrado', 404)
-    if (alvo.role === 'admin') {
-      const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'admin')
-      if ((count ?? 0) <= 1) return fail('Não é possível excluir o último administrador')
+    if (alvo.role === 'ti') {
+      const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'ti')
+      if ((count ?? 0) <= 1) return fail('Não é possível excluir o último usuário da TI')
     }
     // Apagar no Auth apaga o profile (cascade); o que aponta para ele fica sem autor ou some junto.
     const { error } = await admin.auth.admin.deleteUser(id)

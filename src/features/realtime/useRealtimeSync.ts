@@ -18,6 +18,7 @@ const TABLES: Record<string, string[]> = {
   attachments: ['attachments'],
   activity_log: ['activity'],
   profiles: ['profiles'],
+  cronograma_itens: ['cronograma'],
 }
 
 /** Um canal Realtime; qualquer mudança invalida o cache e o TanStack Query refaz só o que está na tela. */

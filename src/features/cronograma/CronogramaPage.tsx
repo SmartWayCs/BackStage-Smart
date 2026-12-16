@@ -11,12 +11,20 @@ import { ItemDialog } from './ItemDialog'
 import { Grade } from './Grade'
 import { ExportDialog, Exportacao, type PedidoExport } from './Exportar'
 import {
-  SITUACAO_CLASS, SITUACAO_LABEL, SITUACAO_ORDER, SEM_PROJETO, corDoProjeto,
+  SITUACAO_CLASS, SITUACAO_LABEL, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, diaMes,
   segundaDe, somaDias, somaSemanas, textoPeriodo, textoSemana,
 } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
-type Aberto = { item: CronogramaItem } | { novo: { user_id: string; semana: string } } | null
+type Aberto = { item: CronogramaItem } | { novo: { user_id: string; ini: string; fim: string } } | null
+
+/** Zoom: quantas semanas cabem na tela, largura do dia, altura do bloco e quanto as setas andam. */
+const ZOOM = {
+  '2s': { label: '2 semanas', semanas: 2, antes: 0, largura: 110, altura: 52, passo: 1 },
+  mes: { label: '1 mês', semanas: 5, antes: 1, largura: 56, altura: 48, passo: 4 },
+  '3m': { label: '3 meses', semanas: 13, antes: 1, largura: 30, altura: 36, passo: 4 },
+} as const
+type Zoom = keyof typeof ZOOM
 
 /** Cronograma da TI: cada desenvolvedor coloca à mão o que vai fazer em cada semana, meses à frente. */
 export function CronogramaPage() {
@@ -30,10 +38,11 @@ export function CronogramaPage() {
   const [pedido, setPedido] = useState<PedidoExport | null>(null)
 
   const hoje = segundaDe(todayISO())
-  const inicio = params.get('de') ? segundaDe(params.get('de')!) : somaSemanas(hoje, -1)
-  const meses = params.get('meses') === '6' ? 6 : 3
-  const total = meses === 6 ? 26 : 13
-  const fim = somaSemanas(inicio, total - 1)
+  const zoom: Zoom = (params.get('zoom') as Zoom) in ZOOM ? params.get('zoom') as Zoom : 'mes'
+  const z = ZOOM[zoom]
+  const inicio = params.get('de') ? segundaDe(params.get('de')!) : somaSemanas(hoje, -z.antes)
+  const fim = somaDias(somaSemanas(inicio, z.semanas - 1), 4)
+  const hojeDia = todayISO()
   const pessoa = params.get('pessoa') ?? ''
   const projeto = params.get('projeto') ?? ''
 
@@ -44,9 +53,9 @@ export function CronogramaPage() {
   }
 
   const dados = useCronograma(inicio, fim)
-  const daSemana = useCronograma(hoje, hoje)
+  const daSemana = useCronograma(hoje, somaDias(hoje, 4))
 
-  const semanas = useMemo(() => Array.from({ length: total }, (_, i) => somaSemanas(inicio, i)), [inicio, total])
+  const cols = useMemo(() => colunasDeDias(inicio, z.semanas), [inicio, z.semanas])
   const devs = useMemo(() => (profiles.data ?? []).filter((p) => p.role === 'ti' || p.role === 'admin'), [profiles.data])
   const linhas = devs.filter((d) => !pessoa || d.id === pessoa)
   const nomeProjeto = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.nome])), [projects.data])
@@ -67,7 +76,7 @@ export function CronogramaPage() {
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Equipe de TI · semana a semana</p>
             <h1 className="text-3xl font-bold tracking-tight">Cronograma</h1>
-            <p className="mt-1 text-sm text-slate-500">{textoPeriodo(inicio, fim)}</p>
+            <p className="mt-1 text-sm text-slate-500">{diaMes(inicio)} a {diaMes(fim)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <select className="input w-auto py-1.5" value={pessoa} onChange={(e) => setParam({ pessoa: e.target.value || null })} aria-label="Filtrar por pessoa">
@@ -79,20 +88,20 @@ export function CronogramaPage() {
               <option value="sem">Sem projeto</option>
               {[...(projects.data ?? [])].sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
             </select>
-            <div className="flex rounded-xl border border-slate-200 p-0.5 dark:border-slate-700" role="group" aria-label="Quantos meses mostrar">
-              {[3, 6].map((m) => (
-                <button key={m} className={clsx('btn rounded-lg px-3 py-1.5 text-xs', meses === m && 'bg-brand text-white')} onClick={() => setParam({ meses: m === 3 ? null : '6' })}>{m} meses</button>
+            <div className="flex rounded-xl border border-slate-200 p-0.5 dark:border-slate-700" role="group" aria-label="Zoom">
+              {(Object.keys(ZOOM) as Zoom[]).map((k) => (
+                <button key={k} className={clsx('btn rounded-lg px-3 py-1.5 text-xs', zoom === k && 'bg-brand text-white')} onClick={() => setParam({ zoom: k === 'mes' ? null : k, de: null })}>{ZOOM[k].label}</button>
               ))}
             </div>
             <div className="flex rounded-xl border border-slate-200 p-0.5 dark:border-slate-700">
-              <button className="btn rounded-lg px-2 py-1.5" aria-label="Voltar 4 semanas" onClick={() => setParam({ de: somaSemanas(inicio, -4) })}><ChevronLeft size={16} /></button>
+              <button className="btn rounded-lg px-2 py-1.5" aria-label="Voltar" onClick={() => setParam({ de: somaSemanas(inicio, -z.passo) })}><ChevronLeft size={16} /></button>
               <button className="btn rounded-lg px-3 py-1.5 text-xs" onClick={() => setParam({ de: null })}>Hoje</button>
-              <button className="btn rounded-lg px-2 py-1.5" aria-label="Avançar 4 semanas" onClick={() => setParam({ de: somaSemanas(inicio, 4) })}><ChevronRight size={16} /></button>
+              <button className="btn rounded-lg px-2 py-1.5" aria-label="Avançar" onClick={() => setParam({ de: somaSemanas(inicio, z.passo) })}><ChevronRight size={16} /></button>
             </div>
             <button className="btn-ghost rounded-xl border border-slate-200 dark:border-slate-700" onClick={() => setExportando(true)} disabled={Boolean(pedido)}>
               <Download size={15} />{pedido ? 'Exportando…' : 'Exportar'}
             </button>
-            {canEdit && <button className="btn-primary" onClick={() => setAberto({ novo: { user_id: profile!.id, semana: hoje } })}><Plus size={15} />Novo item</button>}
+            {canEdit && <button className="btn-primary" onClick={() => setAberto({ novo: { user_id: profile!.id, ini: hojeDia, fim: hojeDia } })}><Plus size={15} />Novo item</button>}
           </div>
         </header>
 
@@ -100,9 +109,10 @@ export function CronogramaPage() {
 
         {profiles.data && (
           <div className="card overflow-x-auto">
-            <Grade semanas={semanas} itens={itens} devs={linhas} hoje={hoje} nomeProjeto={nomeProjeto}
-              podeEditarLinha={podeEditarLinha}
-              onNovo={(user_id, semana) => setAberto({ novo: { user_id, semana } })}
+            <Grade cols={cols} modo="dia" itens={itens} devs={linhas} hoje={hojeDia} nomeProjeto={nomeProjeto}
+              largura={z.largura} altura={z.altura} podeEditarLinha={podeEditarLinha}
+              onSelecionar={(user_id, ini, fim) => setAberto({ novo: { user_id, ini, fim } })}
+              onSemana={canEdit ? (ini, fim) => setAberto({ novo: { user_id: profile!.id, ini, fim } }) : undefined}
               onAbrir={(it) => setAberto({ item: it })} />
           </div>
         )}
@@ -112,7 +122,7 @@ export function CronogramaPage() {
             <span key={id ?? 'sem'} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: id ? corDoProjeto(id) : SEM_PROJETO }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>
           ))}
           <span>· Contorno = em andamento · Apagado com ✓ = feito · Riscado = adiado</span>
-          {canEdit && <span>· Clique numa semana vazia da sua linha para incluir</span>}
+          {canEdit && <span>· Na sua linha, clique e arraste pelos dias para incluir · Clique em “Semana …” para pegar a semana inteira</span>}
         </div>
 
         <EstaSemana itens={(daSemana.data ?? []).filter(filtra).filter((i) => !pessoa || i.user_id === pessoa)} devs={linhas} nomeProjeto={nomeProjeto} hoje={hoje} onOpen={(it) => setAberto({ item: it })} />
@@ -123,7 +133,7 @@ export function CronogramaPage() {
           {...('item' in aberto ? { item: aberto.item } : { novo: aberto.novo })} />
       )}
       {exportando && (
-        <ExportDialog deInicial={inicio} ateInicial={somaDias(fim, 4)} filtros={textoFiltros ? `Filtros da tela: ${textoFiltros}.` : ''}
+        <ExportDialog deInicial={inicio} ateInicial={fim} filtros={textoFiltros ? `Filtros da tela: ${textoFiltros}.` : ''}
           onClose={() => setExportando(false)} onExport={(p) => { setExportando(false); setPedido(p) }} />
       )}
       {pedido && (
@@ -155,7 +165,7 @@ function EstaSemana({ itens, devs, nomeProjeto, hoje, onOpen }: {
                       <span className="min-w-0 flex-1">
                         <span className={clsx('block', it.situacao === 'adiado' && 'line-through')}>{it.titulo}</span>
                         <span className="block text-xs text-slate-500">
-                          {it.project_id ? nomeProjeto.get(it.project_id) ?? 'Projeto' : 'Sem projeto'} · {textoPeriodo(it.semana_inicio, it.semana_fim)}{it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}
+                          {it.project_id ? nomeProjeto.get(it.project_id) ?? 'Projeto' : 'Sem projeto'} · {textoPeriodo(it.data_inicio, it.data_fim)}{it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}
                         </span>
                       </span>
                       <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', SITUACAO_CLASS[it.situacao])}>{SITUACAO_LABEL[it.situacao]}</span>

@@ -86,10 +86,10 @@ export interface Database {
       }, 'project_id' | 'arquivo_url' | 'nome'>
       cronograma_itens: Table<{
         id: string; user_id: string; titulo: string; descricao: string | null
-        project_id: string | null; stage_id: string | null; semana_inicio: string; semana_fim: string
+        project_id: string | null; stage_id: string | null; data_inicio: string; data_fim: string
         horas_previstas: number | null; situacao: CronogramaSituacao; criado_por: string | null
         created_at: string; updated_at: string
-      }, 'user_id' | 'titulo' | 'semana_inicio' | 'semana_fim'>
+      }, 'user_id' | 'titulo' | 'data_inicio' | 'data_fim'>
       activity_log: Table<{
         id: string; project_id: string | null; usuario_id: string | null
         acao: string; detalhes: Json; created_at: string

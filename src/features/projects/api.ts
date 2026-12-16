@@ -91,7 +91,7 @@ export function useStageSummary() {
   return useMemo(() => {
     const counts = new Map<string, Record<EtapaStatus, number>>()
     for (const e of stages.data ?? []) {
-      const c = counts.get(e.project_id) ?? { ideia: 0, planejamento: 0, em_andamento: 0, em_pausa: 0, concluido: 0 }
+      const c = counts.get(e.project_id) ?? { ideia: 0, planejamento: 0, a_fazer: 0, em_andamento: 0, em_pausa: 0, concluido: 0 }
       c[e.status]++
       counts.set(e.project_id, c)
     }

@@ -1,5 +1,6 @@
 import { parseDate } from '@/lib/utils'
-import type { CronogramaSituacao } from '@/types/database.types'
+import type { CronogramaSituacao, EtapaStatus } from '@/types/database.types'
+import { ETAPA_STATUS_CLASS, ETAPA_STATUS_LABEL, ETAPA_STATUS_ORDER } from '@/lib/constants'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -55,16 +56,9 @@ export function colunasDeSemanas(segunda: string, semanas: number): Coluna[] {
   return Array.from({ length: semanas }, (_, w) => { const s = somaSemanas(segunda, w); return { ini: s, fim: somaDias(s, 4) } })
 }
 
-export const SITUACAO_ORDER: CronogramaSituacao[] = ['planejado', 'em_andamento', 'feito', 'adiado']
-export const SITUACAO_LABEL: Record<CronogramaSituacao, string> = {
-  planejado: 'Planejado', em_andamento: 'Em andamento', feito: 'Feito', adiado: 'Adiado',
-}
-export const SITUACAO_CLASS: Record<CronogramaSituacao, string> = {
-  planejado: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  em_andamento: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
-  feito: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
-  adiado: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-}
+/** Mesmos status da etapa, na mesma ordem e com os mesmos nomes. */
+export const SITUACAO_ORDER: CronogramaSituacao[] = ETAPA_STATUS_ORDER
+export const SITUACAO_LABEL: Record<CronogramaSituacao, string> = ETAPA_STATUS_LABEL
 
 // Cores bem diferentes entre si, na ordem em que os projetos foram criados.
 const CORES = ['#2563eb', '#db2777', '#059669', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#65a30d', '#0d9488', '#9333ea']
@@ -98,23 +92,20 @@ export function somaUteis(s: string, n: number) {
   return d
 }
 
-/** Estado que define a cor do bloco: a situação, e "atrasada" quando passou do fim sem ser feita. */
-export type Estado = 'feito' | 'em_andamento' | 'planejado' | 'adiado' | 'atrasado'
+/** Estado que define a cor do bloco: o status, e "atrasado" quando passou do fim sem ser concluída. */
+export type Estado = EtapaStatus | 'atrasado'
 export function estadoDo(it: { situacao: CronogramaSituacao; data_fim: string }, hoje = iso(new Date())): Estado {
-  if (it.situacao === 'feito') return 'feito'
+  if (it.situacao === 'concluido') return 'concluido'
   if (it.data_fim < hoje) return 'atrasado'
   return it.situacao
 }
+/** Mesmas cores das tags de status da etapa; atrasado em vermelho. */
 export const ESTADO_COR: Record<Estado, string> = {
-  feito: '#16a34a', em_andamento: '#2563eb', planejado: '#ea580c', adiado: '#ea580c', atrasado: '#dc2626',
+  ideia: '#94a3b8', planejamento: '#8b5cf6', a_fazer: '#ea580c', em_andamento: '#2563eb', em_pausa: '#f59e0b', concluido: '#16a34a', atrasado: '#dc2626',
 }
-export const ESTADO_LABEL: Record<Estado, string> = {
-  feito: 'Feito', em_andamento: 'Em andamento', planejado: 'A fazer', adiado: 'Adiado', atrasado: 'Atrasado',
-}
+export const ESTADO_ORDER: Estado[] = [...ETAPA_STATUS_ORDER, 'atrasado']
+export const ESTADO_LABEL: Record<Estado, string> = { ...ETAPA_STATUS_LABEL, atrasado: 'Atrasado' }
 export const ESTADO_CLASS: Record<Estado, string> = {
-  feito: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
-  em_andamento: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
-  planejado: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
-  adiado: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
+  ...ETAPA_STATUS_CLASS,
   atrasado: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300',
 }

@@ -6,7 +6,7 @@ import { formatDate, formatHours, todayISO } from '@/lib/utils'
 import { useAllStages } from '@/features/projects/api'
 import { useCronograma } from './api'
 import { Grade } from './Grade'
-import { ESTADO_COR, ESTADO_LABEL, colunasDeDias, estadoDo, colunasDeSemanas, corDoProjeto, difSemanas, diasUteis, iso, pessoasDo, segundaDe } from './semanas'
+import { ESTADO_COR, ESTADO_LABEL, ESTADO_ORDER, colunasDeDias, estadoDo, colunasDeSemanas, corDoProjeto, difSemanas, diasUteis, iso, pessoasDo, segundaDe } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
 export type Formato = 'excel' | 'pdf'
@@ -14,8 +14,9 @@ export interface PedidoExport { de: string; ate: string; formato: Formato }
 
 /** No papel o tema escuro não vale: cores fixas da situação. */
 const PDF_SITUACAO: Record<ReturnType<typeof estadoDo>, string> = {
-  planejado: 'bg-orange-100 text-orange-800', em_andamento: 'bg-blue-100 text-blue-800',
-  feito: 'bg-emerald-100 text-emerald-800', adiado: 'bg-orange-100 text-orange-800', atrasado: 'bg-red-100 text-red-800',
+  ideia: 'bg-slate-100 text-slate-700', planejamento: 'bg-violet-100 text-violet-800', a_fazer: 'bg-orange-100 text-orange-800',
+  em_andamento: 'bg-blue-100 text-blue-800', em_pausa: 'bg-amber-100 text-amber-800', concluido: 'bg-emerald-100 text-emerald-800',
+  atrasado: 'bg-red-100 text-red-800',
 }
 
 /** Até 6 semanas a grade sai por dia; até 6 meses, por semana; mais que isso as barras ficam finas demais no papel. */
@@ -173,7 +174,7 @@ function FolhaPdf({ de, ate, itens, devs, todos, nomeProjeto, nomeEtapa, filtros
         : <p className="mb-2 text-xs text-slate-600">A grade com as barras não foi incluída porque o período passa de 6 meses. Para vê-la, exporte períodos menores.</p>}
       {comGrade && projetos.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-600">
-          {(['feito', 'em_andamento', 'planejado', 'atrasado'] as const).map((e) => <span key={e} className="flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: ESTADO_COR[e] }} />{ESTADO_LABEL[e]}</span>)}
+          {ESTADO_ORDER.map((e) => <span key={e} className="flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: ESTADO_COR[e] }} />{ESTADO_LABEL[e]}</span>)}
           <span>| Faixa à esquerda = projeto:</span>
           {projetos.map((id) => <span key={id ?? 'sem'} className="flex items-center gap-1"><span className="h-2.5 w-1 rounded-sm" style={{ background: corDoProjeto(id) }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>)}
         </div>
@@ -199,7 +200,7 @@ function FolhaPdf({ de, ate, itens, devs, todos, nomeProjeto, nomeEtapa, filtros
                       {meus.map((it) => (
                         <tr key={it.id} className="break-inside-avoid align-top">
                           <td className="border border-slate-300 px-1.5 py-1">
-                            <span className={clsx(it.situacao === 'adiado' && 'line-through')}>{it.titulo}</span>
+                            <span className={clsx(it.situacao === 'em_pausa' && 'line-through')}>{it.titulo}</span>
                             {pessoasDo(it).length > 1 && <span className="block text-[10px] text-slate-500">com {pessoasDo(it).filter((p) => p !== d.id).map((p) => todos.find((x) => x.id === p)?.nome ?? 'outra pessoa').join(' e ')}</span>}
                             {it.descricao && <span className="block text-[10px] text-slate-500">{it.descricao}</span>}
                           </td>

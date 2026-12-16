@@ -18,7 +18,7 @@ export function VerItem({ item, devs, onClose }: { item: CronogramaItem; devs: P
   const estado = estadoDo(item, hoje)
   const cor = ESTADO_COR[estado]
   const total = diasUteis(item.data_inicio, item.data_fim)
-  const feito = item.situacao === 'feito'
+  const feito = item.situacao === 'concluido'
   const antes = hoje < item.data_inicio
   const depois = hoje > item.data_fim
   const passados = antes ? 0 : depois ? total : diasUteis(item.data_inicio, hoje)
@@ -34,7 +34,7 @@ export function VerItem({ item, devs, onClose }: { item: CronogramaItem; devs: P
       <div className="-mt-1 space-y-5">
         <div className="rounded-xl border-l-[6px] bg-slate-50 p-4 dark:bg-slate-800/60" style={{ borderColor: cor }}>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h3 className={clsx('text-xl font-bold leading-snug', item.situacao === 'adiado' && 'line-through')}>{item.titulo}</h3>
+            <h3 className={clsx('text-xl font-bold leading-snug', item.situacao === 'em_pausa' && 'line-through')}>{item.titulo}</h3>
             <span className={clsx('shrink-0 rounded-full px-3 py-1 text-xs font-semibold', ESTADO_CLASS[estado])}>{ESTADO_LABEL[estado]}</span>
           </div>
           {projeto && (

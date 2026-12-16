@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Plus, Undo2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { formatHours, todayISO } from '@/lib/utils'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useProfiles, useProjects } from '@/features/projects/api'
-import { useCronograma } from './api'
+import { useCronograma, useCronogramaMutations } from './api'
 import { ItemDialog } from './ItemDialog'
-import { Grade } from './Grade'
+import { Grade, type Alteracao } from './Grade'
 import { ExportDialog, Exportacao, type PedidoExport } from './Exportar'
 import {
   SITUACAO_CLASS, SITUACAO_LABEL, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, diaMes,
@@ -36,6 +36,13 @@ export function CronogramaPage() {
   const [aberto, setAberto] = useState<Aberto>(null)
   const [exportando, setExportando] = useState(false)
   const [pedido, setPedido] = useState<PedidoExport | null>(null)
+  const [aviso, setAviso] = useState<{ texto: string; desfazer: () => void } | null>(null)
+  const { update } = useCronogramaMutations()
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(null), 8000)
+    return () => clearTimeout(t)
+  }, [aviso])
 
   const hoje = segundaDe(todayISO())
   const zoom: Zoom = (params.get('zoom') as Zoom) in ZOOM ? params.get('zoom') as Zoom : 'mes'
@@ -64,6 +71,21 @@ export function CronogramaPage() {
 
   const podeEditarLinha = (userId: string) => isAdmin || (role === 'ti' && userId === profile?.id)
   const usados = [...new Set(itens.map((i) => i.project_id))]
+  const nomePessoa = (id: string) => devs.find((d) => d.id === id)?.nome ?? 'outra pessoa'
+
+  /** Mudança feita direto na grade (mover, esticar, concluir), com "Desfazer". */
+  function alterar(it: CronogramaItem, patch: Alteracao) {
+    const antes: Alteracao = {}
+    for (const k of Object.keys(patch) as (keyof Alteracao)[]) (antes as Record<string, unknown>)[k] = it[k]
+    update.mutate({ id: it.id, patch })
+    const ini = patch.data_inicio ?? it.data_inicio, fim = patch.data_fim ?? it.data_fim
+    const texto = patch.situacao
+      ? `“${it.titulo}” ${patch.situacao === 'feito' ? 'marcada como feita' : 'voltou para planejado'}`
+      : patch.user_id
+        ? `“${it.titulo}” passou para ${nomePessoa(patch.user_id)} · ${textoPeriodo(ini, fim)}`
+        : `“${it.titulo}” agora vai de ${textoPeriodo(ini, fim)}`
+    setAviso({ texto, desfazer: () => { update.mutate({ id: it.id, patch: antes }); setAviso(null) } })
+  }
   const textoFiltros = [
     pessoa && `Pessoa: ${devs.find((d) => d.id === pessoa)?.nome ?? '—'}`,
     projeto && `Projeto: ${projeto === 'sem' ? 'Sem projeto' : nomeProjeto.get(projeto) ?? '—'}`,
@@ -113,7 +135,7 @@ export function CronogramaPage() {
               largura={z.largura} altura={z.altura} podeEditarLinha={podeEditarLinha}
               onSelecionar={(user_id, ini, fim) => setAberto({ novo: { user_id, ini, fim } })}
               onSemana={canEdit ? (ini, fim) => setAberto({ novo: { user_id: profile!.id, ini, fim } }) : undefined}
-              onAbrir={(it) => setAberto({ item: it })} />
+              onAbrir={(it) => setAberto({ item: it })} onAlterar={alterar} />
           </div>
         )}
 
@@ -122,10 +144,11 @@ export function CronogramaPage() {
             <span key={id ?? 'sem'} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: id ? corDoProjeto(id) : SEM_PROJETO }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>
           ))}
           <span>· Contorno = em andamento · Apagado com ✓ = feito · Riscado = adiado</span>
-          {canEdit && <span>· Na sua linha, clique e arraste pelos dias para incluir · Clique em “Semana …” para pegar a semana inteira</span>}
+          {canEdit && <span>· Arraste nos dias vazios para incluir · Arraste o bloco para mudar a data ou passar para outra pessoa · Puxe as pontas para esticar · ○ marca como feito</span>}
         </div>
 
-        <EstaSemana itens={(daSemana.data ?? []).filter(filtra).filter((i) => !pessoa || i.user_id === pessoa)} devs={linhas} nomeProjeto={nomeProjeto} hoje={hoje} onOpen={(it) => setAberto({ item: it })} />
+        <EstaSemana itens={(daSemana.data ?? []).filter(filtra).filter((i) => !pessoa || i.user_id === pessoa)} devs={linhas} nomeProjeto={nomeProjeto} hoje={hoje} onOpen={(it) => setAberto({ item: it })}
+          podeMarcar={(it) => podeEditarLinha(it.user_id)} onMarcar={(it) => alterar(it, { situacao: it.situacao === 'feito' ? 'planejado' : 'feito' })} />
       </section>
 
       {aberto && (
@@ -136,6 +159,13 @@ export function CronogramaPage() {
         <ExportDialog deInicial={inicio} ateInicial={fim} filtros={textoFiltros ? `Filtros da tela: ${textoFiltros}.` : ''}
           onClose={() => setExportando(false)} onExport={(p) => { setExportando(false); setPedido(p) }} />
       )}
+      {aviso && (
+        <div role="status" className="fixed bottom-5 left-1/2 z-50 flex max-w-[92vw] -translate-x-1/2 animate-fade-up items-center gap-3 rounded-xl bg-slate-900 px-4 py-2.5 text-sm text-white shadow-2xl">
+          <span className="truncate">{aviso.texto}</span>
+          <button className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-semibold text-sky-300 hover:bg-white/10" onClick={aviso.desfazer}><Undo2 size={14} />Desfazer</button>
+          <button className="shrink-0 rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white" aria-label="Fechar aviso" onClick={() => setAviso(null)}><X size={14} /></button>
+        </div>
+      )}
       {pedido && (
         <Exportacao pedido={pedido} filtra={filtra} devs={linhas} nomeProjeto={nomeProjeto} filtros={textoFiltros} onDone={() => setPedido(null)} />
       )}
@@ -144,8 +174,9 @@ export function CronogramaPage() {
 }
 
 /** Resumo do que cada pessoa tem na semana atual: a pergunta mais comum da supervisão. */
-function EstaSemana({ itens, devs, nomeProjeto, hoje, onOpen }: {
+function EstaSemana({ itens, devs, nomeProjeto, hoje, onOpen, podeMarcar, onMarcar }: {
   itens: CronogramaItem[]; devs: { id: string; nome: string }[]; nomeProjeto: Map<string, string>; hoje: string; onOpen: (it: CronogramaItem) => void
+  podeMarcar: (it: CronogramaItem) => boolean; onMarcar: (it: CronogramaItem) => void
 }) {
   return (
     <div className="space-y-3">
@@ -159,11 +190,13 @@ function EstaSemana({ itens, devs, nomeProjeto, hoje, onOpen }: {
               {meus.length === 0 && <p className="text-sm text-slate-500">Nada planejado para esta semana.</p>}
               <ul className="space-y-1.5">
                 {meus.map((it) => (
-                  <li key={it.id}>
-                    <button type="button" onClick={() => onOpen(it)} className="flex w-full items-start gap-2 rounded-md p-1 text-left text-sm row-hover">
+                  <li key={it.id} className="flex items-start gap-1">
+                    <input type="checkbox" className="mt-2 size-4 shrink-0 accent-emerald-600" checked={it.situacao === 'feito'} disabled={!podeMarcar(it)}
+                      onChange={() => onMarcar(it)} aria-label={`Marcar “${it.titulo}” como feito`} title="Marcar como feito" />
+                    <button type="button" onClick={() => onOpen(it)} className="flex min-w-0 flex-1 items-start gap-2 rounded-md p-1 text-left text-sm row-hover">
                       <span className="mt-1.5 size-2.5 shrink-0 rounded-sm" style={{ background: corDoProjeto(it.project_id) }} />
                       <span className="min-w-0 flex-1">
-                        <span className={clsx('block', it.situacao === 'adiado' && 'line-through')}>{it.titulo}</span>
+                        <span className={clsx('block', (it.situacao === 'adiado' || it.situacao === 'feito') && 'line-through', it.situacao === 'feito' && 'text-slate-500')}>{it.titulo}</span>
                         <span className="block text-xs text-slate-500">
                           {it.project_id ? nomeProjeto.get(it.project_id) ?? 'Projeto' : 'Sem projeto'} · {textoPeriodo(it.data_inicio, it.data_fim)}{it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}
                         </span>

@@ -76,3 +76,11 @@ export function corDoProjeto(id: string | null) {
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
   return CORES[h % CORES.length]!
 }
+
+/** Anda n dias úteis a partir da data (n negativo volta). */
+export function somaUteis(s: string, n: number) {
+  let d = s
+  const passo = n < 0 ? -1 : 1
+  for (let k = 0; k < Math.abs(n);) { d = somaDias(d, passo); if (!ehFimDeSemana(d)) k++ }
+  return d
+}

@@ -33,6 +33,14 @@ export function useCronogramaMutations() {
       const { error } = await supabase.from('cronograma_itens').update(patch).eq('id', id)
       if (error) throw error
     },
+    // Muda na tela na hora (arrastar não pode "pular de volta" esperando o servidor).
+    onMutate: async ({ id, patch }) => {
+      await qc.cancelQueries({ queryKey: ['cronograma'] })
+      const prev = qc.getQueriesData<CronogramaItem[]>({ queryKey: ['cronograma'] })
+      qc.setQueriesData<CronogramaItem[]>({ queryKey: ['cronograma'] }, (old) => old?.map((i) => (i.id === id ? { ...i, ...patch } as CronogramaItem : i)))
+      return { prev }
+    },
+    onError: (_e, _v, ctx) => ctx?.prev.forEach(([key, data]) => qc.setQueryData(key, data)),
     onSettled: refresh,
   })
   const remove = useMutation({

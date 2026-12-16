@@ -97,3 +97,24 @@ export function somaUteis(s: string, n: number) {
   for (let k = 0; k < Math.abs(n);) { d = somaDias(d, passo); if (!ehFimDeSemana(d)) k++ }
   return d
 }
+
+/** Estado que define a cor do bloco: a situação, e "atrasada" quando passou do fim sem ser feita. */
+export type Estado = 'feito' | 'em_andamento' | 'planejado' | 'adiado' | 'atrasado'
+export function estadoDo(it: { situacao: CronogramaSituacao; data_fim: string }, hoje = iso(new Date())): Estado {
+  if (it.situacao === 'feito') return 'feito'
+  if (it.data_fim < hoje) return 'atrasado'
+  return it.situacao
+}
+export const ESTADO_COR: Record<Estado, string> = {
+  feito: '#16a34a', em_andamento: '#2563eb', planejado: '#ea580c', adiado: '#ea580c', atrasado: '#dc2626',
+}
+export const ESTADO_LABEL: Record<Estado, string> = {
+  feito: 'Feito', em_andamento: 'Em andamento', planejado: 'A fazer', adiado: 'Adiado', atrasado: 'Atrasado',
+}
+export const ESTADO_CLASS: Record<Estado, string> = {
+  feito: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
+  em_andamento: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
+  planejado: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
+  adiado: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
+  atrasado: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300',
+}

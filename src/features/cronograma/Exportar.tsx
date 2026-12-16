@@ -6,16 +6,16 @@ import { formatDate, formatHours, todayISO } from '@/lib/utils'
 import { useAllStages } from '@/features/projects/api'
 import { useCronograma } from './api'
 import { Grade } from './Grade'
-import { SITUACAO_LABEL, colunasDeDias, colunasDeSemanas, corDoProjeto, difSemanas, diasUteis, iso, pessoasDo, segundaDe } from './semanas'
+import { ESTADO_COR, ESTADO_LABEL, colunasDeDias, estadoDo, colunasDeSemanas, corDoProjeto, difSemanas, diasUteis, iso, pessoasDo, segundaDe } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
 export type Formato = 'excel' | 'pdf'
 export interface PedidoExport { de: string; ate: string; formato: Formato }
 
 /** No papel o tema escuro não vale: cores fixas da situação. */
-const PDF_SITUACAO: Record<CronogramaItem['situacao'], string> = {
-  planejado: 'bg-slate-100 text-slate-700', em_andamento: 'bg-blue-100 text-blue-800',
-  feito: 'bg-emerald-100 text-emerald-800', adiado: 'bg-amber-100 text-amber-800',
+const PDF_SITUACAO: Record<ReturnType<typeof estadoDo>, string> = {
+  planejado: 'bg-orange-100 text-orange-800', em_andamento: 'bg-blue-100 text-blue-800',
+  feito: 'bg-emerald-100 text-emerald-800', adiado: 'bg-orange-100 text-orange-800', atrasado: 'bg-red-100 text-red-800',
 }
 
 /** Até 6 semanas a grade sai por dia; até 6 meses, por semana; mais que isso as barras ficam finas demais no papel. */
@@ -118,7 +118,7 @@ export function Exportacao({ pedido, filtra, devs, todos, nomeProjeto, filtros, 
       const rows = itens.map((it) => [
         pessoasDo(it).map((p) => nomes.get(p) ?? 'Usuário removido').join(', '), it.titulo, it.project_id ? nomeProjeto.get(it.project_id) : '', it.stage_id ? nomeEtapa.get(it.stage_id) : '',
         formatDate(it.data_inicio), formatDate(it.data_fim), diasUteis(it.data_inicio, it.data_fim),
-        it.horas_previstas !== null ? String(it.horas_previstas).replace('.', ',') : '', SITUACAO_LABEL[it.situacao], it.descricao,
+        it.horas_previstas !== null ? String(it.horas_previstas).replace('.', ',') : '', ESTADO_LABEL[estadoDo(it)], it.descricao,
       ])
       const csv = '﻿' + [head, ...rows].map((r) => r.map(aspas).join(';')).join('\r\n')
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -173,8 +173,9 @@ function FolhaPdf({ de, ate, itens, devs, todos, nomeProjeto, nomeEtapa, filtros
         : <p className="mb-2 text-xs text-slate-600">A grade com as barras não foi incluída porque o período passa de 6 meses. Para vê-la, exporte períodos menores.</p>}
       {comGrade && projetos.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-600">
-          {projetos.map((id) => <span key={id ?? 'sem'} className="flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: corDoProjeto(id) }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>)}
-          <span>· Contorno = em andamento · ✓ = feito · Riscado = adiado</span>
+          {(['feito', 'em_andamento', 'planejado', 'atrasado'] as const).map((e) => <span key={e} className="flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: ESTADO_COR[e] }} />{ESTADO_LABEL[e]}</span>)}
+          <span>| Faixa à esquerda = projeto:</span>
+          {projetos.map((id) => <span key={id ?? 'sem'} className="flex items-center gap-1"><span className="h-2.5 w-1 rounded-sm" style={{ background: corDoProjeto(id) }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>)}
         </div>
       )}
 
@@ -209,7 +210,7 @@ function FolhaPdf({ de, ate, itens, devs, todos, nomeProjeto, nomeEtapa, filtros
                           <td className="whitespace-nowrap border border-slate-300 px-1.5 py-1 tabular-nums">{it.data_inicio === it.data_fim ? formatDate(it.data_inicio) : `${formatDate(it.data_inicio)} a ${formatDate(it.data_fim)}`}</td>
                           <td className="border border-slate-300 px-1.5 py-1 text-center tabular-nums">{diasUteis(it.data_inicio, it.data_fim)}</td>
                           <td className="whitespace-nowrap border border-slate-300 px-1.5 py-1 tabular-nums">{formatHours(it.horas_previstas)}</td>
-                          <td className="border border-slate-300 px-1.5 py-1"><span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] font-medium', PDF_SITUACAO[it.situacao])}>{SITUACAO_LABEL[it.situacao]}</span></td>
+                          <td className="border border-slate-300 px-1.5 py-1"><span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] font-medium', PDF_SITUACAO[estadoDo(it)])}>{ESTADO_LABEL[estadoDo(it)]}</span></td>
                         </tr>
                       ))}
                     </tbody>

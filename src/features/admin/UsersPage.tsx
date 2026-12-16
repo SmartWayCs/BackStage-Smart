@@ -48,7 +48,6 @@ export function UsersPage() {
 
   const tabs: { value: UserRole | 'todos'; label: string; n: number }[] = [
     { value: 'todos', label: 'Todos', n: all.length },
-    { value: 'admin', label: 'Admin', n: count('admin') },
     { value: 'ti', label: 'TI', n: count('ti') },
     { value: 'supervisao', label: 'Supervisão', n: count('supervisao') },
   ]
@@ -65,9 +64,8 @@ export function UsersPage() {
       </header>
 
       {all.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-3 gap-3">
           <StatTile icon={Users} label="Usuários" value={all.length} delay={0} />
-          <StatTile icon={ShieldCheck} label="Admins" value={count('admin')} tone="violet" delay={60} />
           <StatTile icon={Wrench} label="TI" value={count('ti')} delay={120} />
           <StatTile icon={Eye} label="Supervisão" value={count('supervisao')} tone="green" delay={180} />
         </div>

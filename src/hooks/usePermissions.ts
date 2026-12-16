@@ -5,7 +5,8 @@ export function usePermissions() {
   const role = profile?.role
   return {
     role,
-    canEdit: role === 'ti' || role === 'admin', // TI edita; supervisão só lê/comenta
-    isAdmin: role === 'admin',
+    // A TI administra o app inteiro; a supervisão só olha e abre pedidos para a TI.
+    canEdit: role === 'ti',
+    isAdmin: role === 'ti',
   }
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Circle, Users } from 'lucide-react'
 import clsx from 'clsx'
 import { formatHours } from '@/lib/utils'
-import { SITUACAO_LABEL, corDoProjeto, diaDaSemana, diaMes, pessoasDo, segundaDe, somaDias, somaUteis, textoPeriodo, textoSemana, type Coluna } from './semanas'
+import { ESTADO_COR, ESTADO_LABEL, corDoProjeto, estadoDo, diaDaSemana, diaMes, pessoasDo, segundaDe, somaDias, somaUteis, textoPeriodo, textoSemana, type Coluna } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
 interface Props {
@@ -246,7 +246,10 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
               )
             })()}
             {postos.map(({ it, a, b, faixa }) => {
-              const cor = corDoProjeto(it.project_id)
+              // Cor do bloco = situação (verde feito, azul em andamento, laranja a fazer, vermelho atrasado); faixa à esquerda = projeto.
+              const estado = estadoDo(it)
+              const cor = ESTADO_COR[estado]
+              const corProj = corDoProjeto(it.project_id)
               const proj = it.project_id ? nomeProjeto.get(it.project_id) : null
               const Tag = impressao ? 'div' : 'button'
               const mexe = !impressao && Boolean(onAlterar) && Boolean(podeEditarItem?.(it))
@@ -261,13 +264,12 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                   onPointerDown: (e: React.PointerEvent) => mexe ? comecarArraste(e, it, 'mover', d.id) : e.stopPropagation(),
                   onPointerUp: mexe ? undefined : () => onAbrir?.(it),
                 })}
-                  title={`${it.titulo}${proj ? ` · ${proj}` : ''}${comTexto ? ` · ${comTexto}` : ''} · ${SITUACAO_LABEL[it.situacao]} · ${textoPeriodo(it.data_inicio, it.data_fim)}${it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}`}
+                  title={`${it.titulo}${proj ? ` · ${proj}` : ''}${comTexto ? ` · ${comTexto}` : ''} · ${ESTADO_LABEL[estado]} · ${textoPeriodo(it.data_inicio, it.data_fim)}${it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}`}
                   className={clsx('group relative z-10 mx-0.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md px-2 text-left text-white shadow-sm',
                     impressao ? 'text-[9px]' : 'transition hover:brightness-110', mexe && 'cursor-grab', arr?.moveu && arr.it.id === it.id && arr.user0 === d.id && 'opacity-30',
-                    it.situacao === 'feito' && 'opacity-60', it.situacao === 'adiado' && 'opacity-50 line-through',
-                    it.situacao === 'em_andamento' && 'ring-2 ring-offset-1 ring-offset-white dark:ring-offset-slate-900',
+                    it.situacao === 'adiado' && 'line-through',
                     it.data_inicio < inicio && 'rounded-l-none', it.data_fim > fim && 'rounded-r-none')}
-                  style={{ gridColumn: `${a + 2} / ${b + 3}`, gridRow: faixa + 1, background: cor, ['--tw-ring-color' as string]: cor }}>
+                  style={{ gridColumn: `${a + 2} / ${b + 3}`, gridRow: faixa + 1, background: cor, boxShadow: it.project_id ? `inset 5px 0 0 ${corProj}` : undefined, paddingLeft: it.project_id ? 12 : undefined }}>
                   <span className={clsx('flex min-w-0 items-center gap-1 font-semibold', !impressao && 'text-xs')}>
                     {it.situacao === 'feito' && <Check size={impressao ? 9 : 12} className="shrink-0" />}
                     {com.length > 0 && <Users size={impressao ? 9 : 12} className="shrink-0" aria-label={comTexto} />}

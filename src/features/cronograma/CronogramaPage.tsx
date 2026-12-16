@@ -13,7 +13,7 @@ import { type Alteracao } from './Grade'
 import { LinhaDoTempo } from './LinhaDoTempo'
 import { ExportDialog, Exportacao, type PedidoExport } from './Exportar'
 import {
-  SITUACAO_CLASS, SITUACAO_LABEL, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, definirCoresDosProjetos, diaMes, pessoasDo,
+  ESTADO_CLASS, ESTADO_COR, ESTADO_LABEL, estadoDo, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, definirCoresDosProjetos, diaMes, pessoasDo,
   difSemanas, segundaDe, somaDias, somaSemanas, somaUteis, textoPeriodo, textoSemana,
 } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
@@ -198,10 +198,15 @@ export function CronogramaPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
-          {usados.map((id) => (
-            <span key={id ?? 'sem'} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: id ? corDoProjeto(id) : SEM_PROJETO }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>
+          {(['feito', 'em_andamento', 'planejado', 'atrasado'] as const).map((e) => (
+            <span key={e} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: ESTADO_COR[e] }} />{ESTADO_LABEL[e]}</span>
           ))}
-          <span>· Contorno = em andamento · Apagado com ✓ = feito · Riscado = adiado</span>
+          <span className="text-slate-300 dark:text-slate-600">|</span>
+          <span>Faixa à esquerda = projeto:</span>
+          {usados.map((id) => (
+            <span key={id ?? 'sem'} className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-sm" style={{ background: id ? corDoProjeto(id) : SEM_PROJETO }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>
+          ))}
+          <span>· Riscado = adiado</span>
           <span>· Arraste o cabeçalho para os lados para andar no tempo</span>
           {canEdit && <span>· Arraste nos dias vazios da sua linha para incluir · Arraste o bloco para mudar a data ou passar para outra pessoa · Puxe as pontas para esticar · ○ marca como feito</span>}
         </div>
@@ -261,7 +266,7 @@ function EstaSemana({ itens, devs, nomeProjeto, hoje, onOpen, podeMarcar, onMarc
                           {it.project_id ? nomeProjeto.get(it.project_id) ?? 'Projeto' : 'Sem projeto'} · {textoPeriodo(it.data_inicio, it.data_fim)}{it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}
                         </span>
                       </span>
-                      <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', SITUACAO_CLASS[it.situacao])}>{SITUACAO_LABEL[it.situacao]}</span>
+                      <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', ESTADO_CLASS[estadoDo(it)])}>{ESTADO_LABEL[estadoDo(it)]}</span>
                     </button>
                   </li>
                 ))}

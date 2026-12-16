@@ -98,7 +98,7 @@ export function AppLayout() {
           <button className={clsx(iconBtn, 'group')} onClick={toggle} aria-label="Alternar tema">
             <span className="inline-block transition-transform duration-500 group-hover:rotate-180">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>
           </button>
-          <NavLink to="/trocar-senha" className={iconBtn} aria-label="Alterar minha senha" title="Alterar minha senha"><KeyRound size={16} /></NavLink>
+          <NavLink to="/trocar-senha" className={clsx(iconBtn, 'gap-1.5 text-xs')} aria-label="Alterar minha senha" title="Alterar minha senha"><KeyRound size={16} /><span className="hidden lg:inline">Minha senha</span></NavLink>
           <button className={clsx(iconBtn, 'group')} onClick={signOut} aria-label="Sair"><LogOut size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" /></button>
         </div>
       </header>

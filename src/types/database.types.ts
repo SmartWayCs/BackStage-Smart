@@ -77,7 +77,7 @@ export interface Database {
         autor_id: string | null; convertida_em_stage_id: string | null; created_at: string
       }, 'project_id' | 'titulo'>
       comments: Table<{
-        id: string; project_id: string; autor_id: string; conteudo: string
+        id: string; project_id: string; autor_id: string | null; conteudo: string
         mencoes: string[]; created_at: string
       }, 'project_id' | 'autor_id' | 'conteudo'>
       attachments: Table<{

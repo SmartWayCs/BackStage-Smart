@@ -1,4 +1,4 @@
-// Edge Function: gestão de usuários pelo admin (criar, editar, redefinir senha).
+// Edge Function: gestão de usuários pelo admin (criar, editar, redefinir senha, excluir).
 // Roda no servidor do Supabase com a service role (que nunca vai para o navegador)
 // e só aceita chamadas de quem é admin.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -106,6 +106,23 @@ Deno.serve(async (req) => {
     // A pessoa precisa escolher a própria senha no próximo acesso
     const { error: upErr } = await admin.from('profiles').update({ must_change_password: true }).eq('id', id)
     if (upErr) return fail(upErr.message, 500)
+    return json({ id })
+  }
+
+  // ---------- excluir ----------
+  if (body.action === 'delete') {
+    const id = String(body.id ?? '')
+    if (!id) return fail('Usuário não informado')
+    if (id === caller.user.id) return fail('Você não pode excluir a sua própria conta')
+    const { data: alvo } = await admin.from('profiles').select('role').eq('id', id).maybeSingle()
+    if (!alvo) return fail('Usuário não encontrado', 404)
+    if (alvo.role === 'admin') {
+      const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'admin')
+      if ((count ?? 0) <= 1) return fail('Não é possível excluir o último administrador')
+    }
+    // Apagar no Auth apaga o profile (cascade); o que aponta para ele fica sem autor ou some junto.
+    const { error } = await admin.auth.admin.deleteUser(id)
+    if (error) return fail(/foreign key|violates/i.test(error.message) ? 'Esse usuário ainda está ligado a registros que impedem a exclusão. Rode a migration 0029 no Supabase.' : error.message, 500)
     return json({ id })
   }
 

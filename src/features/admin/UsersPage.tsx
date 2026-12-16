@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Users, Wrench } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Eye, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Users, Wrench } from 'lucide-react'
 import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
 import { StatTile } from '@/components/ui/StatTile'
@@ -9,9 +10,10 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { EditUserDialog } from './EditUserDialog'
 import { NewUserDialog } from './NewUserDialog'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
+import { DeleteUserDialog } from './DeleteUserDialog'
 import type { Profile, UserRole } from '@/types/database.types'
 
-type Modal = { kind: 'new' } | { kind: 'edit'; user: Profile } | { kind: 'reset'; user: Profile } | null
+type Modal = { kind: 'new' } | { kind: 'edit'; user: Profile } | { kind: 'reset'; user: Profile } | { kind: 'delete'; user: Profile } | null
 
 const ROLE_META: Record<UserRole, { label: string; icon: typeof Eye; cls: string }> = {
   admin: { label: 'Admin', icon: ShieldCheck, cls: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300' },
@@ -57,7 +59,7 @@ export function UsersPage() {
         <div>
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Administração</p>
           <h1 className="text-3xl font-bold tracking-tight">Usuários</h1>
-          <p className="mt-1 max-w-xl text-sm text-slate-500">Crie, edite e redefina a senha de quem acessa o app. Quem recebe uma senha nova precisa trocá-la no próximo acesso.</p>
+          <p className="mt-1 max-w-xl text-sm text-slate-500">Crie, edite, redefina a senha ou exclua quem acessa o app. Quem recebe uma senha nova precisa trocá-la no próximo acesso.</p>
         </div>
         <button className="btn-primary rounded-xl px-4 py-2.5" onClick={() => setModal({ kind: 'new' })}><Plus size={16} />Novo usuário</button>
       </header>
@@ -117,7 +119,12 @@ export function UsersPage() {
 
                 <div className="mt-auto flex gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                   <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'edit', user: u })}><Pencil size={14} />Editar</button>
-                  <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'reset', user: u })}><KeyRound size={14} />Redefinir senha</button>
+                  {u.id === me?.id
+                    ? <Link to="/trocar-senha" className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700"><KeyRound size={14} />Alterar minha senha</Link>
+                    : <>
+                        <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'reset', user: u })}><KeyRound size={14} />Redefinir senha</button>
+                        <button className="btn-ghost rounded-lg border border-slate-200 px-2.5 text-red-600 hover:bg-red-50 dark:border-slate-700 dark:hover:bg-red-950/40" onClick={() => setModal({ kind: 'delete', user: u })} aria-label={`Excluir ${u.nome}`} title="Excluir usuário"><Trash2 size={14} /></button>
+                      </>}
                 </div>
               </article>
             )
@@ -137,6 +144,7 @@ export function UsersPage() {
       )}
 
       {modal?.kind === 'new' && <NewUserDialog onClose={() => setModal(null)} />}
+      {modal?.kind === 'delete' && <DeleteUserDialog user={modal.user} onClose={() => setModal(null)} />}
       {modal?.kind === 'edit' && <EditUserDialog user={modal.user} isSelf={modal.user.id === me?.id} onClose={() => setModal(null)} />}
       {modal?.kind === 'reset' && <ResetPasswordDialog user={modal.user} onClose={() => setModal(null)} />}
     </section>

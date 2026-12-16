@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 
-/** Chama a Edge Function `admin-users` (criar, editar, redefinir senha). Só funciona para admin. */
-export async function adminUsers<T = { id: string }>(action: 'create' | 'update' | 'reset_password', payload: Record<string, unknown>): Promise<T> {
+/** Chama a Edge Function `admin-users` (criar, editar, redefinir senha, excluir). Só funciona para admin. */
+export async function adminUsers<T = { id: string }>(action: 'create' | 'update' | 'reset_password' | 'delete', payload: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('admin-users', { body: { action, ...payload } })
   if (error) {
     const ctx = (error as { context?: unknown }).context

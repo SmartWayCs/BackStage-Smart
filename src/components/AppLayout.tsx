@@ -82,10 +82,10 @@ export function AppLayout() {
           </NavLink>
           <nav className="flex flex-1 flex-wrap gap-1">
             <NavLink to="/" end className={link}>Projetos</NavLink>
+            <NavLink to="/cronograma" className={link}>Cronograma</NavLink>
             <NavLink to="/quadro" className={link}>Quadro</NavLink>
             <NavLink to="/pedidos" className={link}>Pedidos{novos > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[11px] font-bold text-navy-950" aria-label={canEdit ? `${novos} novos` : `${novos} esperando você`}>{novos}</span>}</NavLink>
             <NavLink to="/minhas-etapas" className={link}>Minhas etapas</NavLink>
-            <NavLink to="/cronograma" className={link}>Cronograma</NavLink>
             <NavLink to="/dashboard" className={link}>Dashboard</NavLink>
             <NavLink to="/novidades" className={link}>Novidades</NavLink>
             <MoreMenu isAdmin={isAdmin} />

@@ -6,7 +6,7 @@ import { formatDate, formatHours, todayISO } from '@/lib/utils'
 import { useAllStages } from '@/features/projects/api'
 import { useCronograma } from './api'
 import { Grade } from './Grade'
-import { SITUACAO_LABEL, colunasDeDias, colunasDeSemanas, corDoProjeto, difSemanas, diasUteis, iso, segundaDe } from './semanas'
+import { SITUACAO_LABEL, colunasDeDias, colunasDeSemanas, corDoProjeto, difSemanas, diasUteis, iso, pessoasDo, segundaDe } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
 
 export type Formato = 'excel' | 'pdf'
@@ -87,32 +87,36 @@ interface ExecProps {
   pedido: PedidoExport
   filtra: (it: CronogramaItem) => boolean
   devs: { id: string; nome: string }[]
+  /** Todas as pessoas (para dar nome a quem divide a tarefa, mesmo fora do filtro). */
+  todos: { id: string; nome: string }[]
   nomeProjeto: Map<string, string>
   filtros: string
   onDone: () => void
 }
 
 /** Busca os itens do período e gera o arquivo (Excel) ou abre a impressão (PDF). */
-export function Exportacao({ pedido, filtra, devs, nomeProjeto, filtros, onDone }: ExecProps) {
+export function Exportacao({ pedido, filtra, devs, todos, nomeProjeto, filtros, onDone }: ExecProps) {
   const { de, ate, formato } = pedido
   const q = useCronograma(de, ate)
   const stages = useAllStages()
   const nomeEtapa = useMemo(() => new Map((stages.data ?? []).map((s) => [s.id, s.nome])), [stages.data])
   const devIds = new Set(devs.map((d) => d.id))
   const ordem = new Map(devs.map((d, i) => [d.id, i]))
-  const itens = (q.data ?? []).filter(filtra).filter((i) => devIds.has(i.user_id))
-    .sort((a, b) => (ordem.get(a.user_id)! - ordem.get(b.user_id)!) || a.data_inicio.localeCompare(b.data_inicio))
+  // Entra se alguma das pessoas da tarefa está no filtro; ordena pela primeira delas que aparece na lista.
+  const primeira = (i: CronogramaItem) => Math.min(...pessoasDo(i).map((p) => ordem.get(p) ?? 999))
+  const itens = (q.data ?? []).filter(filtra).filter((i) => pessoasDo(i).some((p) => devIds.has(p)))
+    .sort((a, b) => (primeira(a) - primeira(b)) || a.data_inicio.localeCompare(b.data_inicio))
   const pronto = q.isSuccess && stages.isSuccess
   const nomeArquivo = `cronograma-ti-${de}_a_${ate}`
 
   useEffect(() => {
     if (!pronto) return
     if (formato === 'excel') {
-      const nomes = new Map(devs.map((d) => [d.id, d.nome]))
+      const nomes = new Map(todos.map((d) => [d.id, d.nome]))
       const aspas = (v: string | number | null | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const head = ['Pessoa', 'O que vai ser feito', 'Projeto', 'Etapa', 'Data de início', 'Data de fim', 'Dias úteis', 'Horas previstas', 'Situação', 'Detalhes']
+      const head = ['Pessoas', 'O que vai ser feito', 'Projeto', 'Etapa', 'Data de início', 'Data de fim', 'Dias úteis', 'Horas previstas', 'Situação', 'Detalhes']
       const rows = itens.map((it) => [
-        nomes.get(it.user_id), it.titulo, it.project_id ? nomeProjeto.get(it.project_id) : '', it.stage_id ? nomeEtapa.get(it.stage_id) : '',
+        pessoasDo(it).map((p) => nomes.get(p) ?? 'Usuário removido').join(', '), it.titulo, it.project_id ? nomeProjeto.get(it.project_id) : '', it.stage_id ? nomeEtapa.get(it.stage_id) : '',
         formatDate(it.data_inicio), formatDate(it.data_fim), diasUteis(it.data_inicio, it.data_fim),
         it.horas_previstas !== null ? String(it.horas_previstas).replace('.', ',') : '', SITUACAO_LABEL[it.situacao], it.descricao,
       ])
@@ -137,12 +141,12 @@ export function Exportacao({ pedido, filtra, devs, nomeProjeto, filtros, onDone 
   }, [pronto])
 
   if (formato !== 'pdf' || !pronto) return null
-  return <FolhaPdf de={de} ate={ate} itens={itens} devs={devs} nomeProjeto={nomeProjeto} nomeEtapa={nomeEtapa} filtros={filtros} />
+  return <FolhaPdf de={de} ate={ate} itens={itens} devs={devs} todos={todos} nomeProjeto={nomeProjeto} nomeEtapa={nomeEtapa} filtros={filtros} />
 }
 
 /** O que sai no PDF: cabeçalho, grade (se o período couber) e tabela por pessoa. */
-function FolhaPdf({ de, ate, itens, devs, nomeProjeto, nomeEtapa, filtros }: {
-  de: string; ate: string; itens: CronogramaItem[]; devs: { id: string; nome: string }[]
+function FolhaPdf({ de, ate, itens, devs, todos, nomeProjeto, nomeEtapa, filtros }: {
+  de: string; ate: string; itens: CronogramaItem[]; devs: { id: string; nome: string }[]; todos: { id: string; nome: string }[]
   nomeProjeto: Map<string, string>; nomeEtapa: Map<string, string>; filtros: string
 }) {
   const ini = segundaDe(de)
@@ -176,7 +180,7 @@ function FolhaPdf({ de, ate, itens, devs, nomeProjeto, nomeEtapa, filtros }: {
 
       <div className={clsx(comGrade && 'break-before-page')}>
         {devs.map((d) => {
-          const meus = itens.filter((i) => i.user_id === d.id)
+          const meus = itens.filter((i) => pessoasDo(i).includes(d.id))
           const horas = meus.reduce((s, i) => s + (i.horas_previstas ?? 0), 0)
           return (
             <section key={d.id} className="mb-4 break-inside-avoid">
@@ -195,6 +199,7 @@ function FolhaPdf({ de, ate, itens, devs, nomeProjeto, nomeEtapa, filtros }: {
                         <tr key={it.id} className="break-inside-avoid align-top">
                           <td className="border border-slate-300 px-1.5 py-1">
                             <span className={clsx(it.situacao === 'adiado' && 'line-through')}>{it.titulo}</span>
+                            {pessoasDo(it).length > 1 && <span className="block text-[10px] text-slate-500">com {pessoasDo(it).filter((p) => p !== d.id).map((p) => todos.find((x) => x.id === p)?.nome ?? 'outra pessoa').join(' e ')}</span>}
                             {it.descricao && <span className="block text-[10px] text-slate-500">{it.descricao}</span>}
                           </td>
                           <td className="border border-slate-300 px-1.5 py-1">

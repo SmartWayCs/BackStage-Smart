@@ -42,7 +42,7 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
   const [ini, setIni] = useState(base?.data_inicio ?? novo?.ini ?? todayISO())
   const [fim, setFim] = useState(base?.data_fim ?? novo?.fim ?? ini)
   const [horas, setHoras] = useState(base?.horas_previstas?.toString() ?? '')
-  const [situacao, setSituacao] = useState<CronogramaSituacao>(copiaDe ? 'planejado' : base?.situacao ?? 'planejado')
+  const [situacao, setSituacao] = useState<CronogramaSituacao>(copiaDe ? 'a_fazer' : base?.situacao ?? 'a_fazer')
 
   // Admin edita tudo; TI edita o que tem o nome dele (sozinho ou dividindo).
   const podeEditar = isAdmin || (role === 'ti' && (item ? pessoasDo(item).includes(eu) : true))

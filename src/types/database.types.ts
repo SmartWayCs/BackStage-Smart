@@ -10,7 +10,8 @@ export type PedidoUrgencia = 'baixa' | 'media' | 'alta' | 'urgente'
 export type ProjetoModo = 'desenvolvimento' | 'manutencao'
 export type RiscoNivel = 'baixo' | 'medio' | 'alto'
 export type Priority = 'neutra' | 'baixa' | 'media' | 'alta' | 'urgente'
-export type CronogramaSituacao = 'planejado' | 'em_andamento' | 'feito' | 'adiado'
+/** A situação de uma tarefa do Cronograma usa os mesmos status da etapa. */
+export type CronogramaSituacao = EtapaStatus
 
 type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -123,7 +124,6 @@ export interface Database {
       pedido_status: PedidoStatus
       pedido_urgencia: PedidoUrgencia
       pedido_tipo: PedidoTipo
-      cronograma_situacao: CronogramaSituacao
     }
     CompositeTypes: Record<string, never>
   }

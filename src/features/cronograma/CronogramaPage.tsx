@@ -14,7 +14,7 @@ import { LinhaDoTempo } from './LinhaDoTempo'
 import { ExportDialog, Exportacao, type PedidoExport } from './Exportar'
 import { VerItem } from './VerItem'
 import {
-  ESTADO_CLASS, ESTADO_COR, ESTADO_LABEL, estadoDo, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, definirCoresDosProjetos, diaMes, pessoasDo,
+  ESTADO_CLASS, ESTADO_COR, ESTADO_LABEL, ESTADO_ORDER, estadoDo, SITUACAO_ORDER, SEM_PROJETO, colunasDeDias, corDoProjeto, definirCoresDosProjetos, diaMes, pessoasDo,
   difSemanas, segundaDe, somaDias, somaSemanas, somaUteis, textoPeriodo, textoSemana,
 } from './semanas'
 import type { CronogramaItem } from '@/types/database.types'
@@ -118,7 +118,7 @@ export function CronogramaPage() {
     const ini = patch.data_inicio ?? it.data_inicio, fim = patch.data_fim ?? it.data_fim
     const pessoas = pessoasDo({ user_id: patch.user_id ?? it.user_id, outros: patch.outros ?? it.outros })
     const texto = patch.situacao
-      ? `“${it.titulo}” ${patch.situacao === 'feito' ? 'marcada como feita' : 'voltou para planejado'}`
+      ? `“${it.titulo}” ${patch.situacao === 'concluido' ? 'marcada como concluída' : 'voltou para A fazer'}`
       : patch.user_id || patch.outros
         ? `“${it.titulo}” agora com ${pessoas.map(nomePessoa).join(' e ')} · ${textoPeriodo(ini, fim)}`
         : `“${it.titulo}” agora vai de ${textoPeriodo(ini, fim)}`
@@ -199,7 +199,7 @@ export function CronogramaPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
-          {(['feito', 'em_andamento', 'planejado', 'atrasado'] as const).map((e) => (
+          {ESTADO_ORDER.map((e) => (
             <span key={e} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: ESTADO_COR[e] }} />{ESTADO_LABEL[e]}</span>
           ))}
           <span className="text-slate-300 dark:text-slate-600">|</span>
@@ -207,13 +207,13 @@ export function CronogramaPage() {
           {usados.map((id) => (
             <span key={id ?? 'sem'} className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-sm" style={{ background: id ? corDoProjeto(id) : SEM_PROJETO }} />{id ? nomeProjeto.get(id) ?? 'Projeto' : 'Sem projeto'}</span>
           ))}
-          <span>· Riscado = adiado</span>
+          <span>· Riscado = em pausa</span>
           <span>· Arraste o cabeçalho para os lados para andar no tempo</span>
-          {canEdit && <span>· Arraste nos dias vazios da sua linha para incluir · Arraste o bloco para mudar a data ou passar para outra pessoa · Puxe as pontas para esticar · ○ marca como feito</span>}
+          {canEdit && <span>· Arraste nos dias vazios da sua linha para incluir · Arraste o bloco para mudar a data ou passar para outra pessoa · Puxe as pontas para esticar · ○ marca como concluído</span>}
         </div>
 
         <EstaSemana itens={(daSemana.data ?? []).filter(filtra).filter((i) => !pessoa || pessoasDo(i).includes(pessoa))} devs={linhas} nomeProjeto={nomeProjeto} hoje={hoje} onOpen={(it) => setAberto({ item: it })}
-          podeMarcar={podeEditarItem} onMarcar={(it) => alterar(it, { situacao: it.situacao === 'feito' ? 'planejado' : 'feito' })} />
+          podeMarcar={podeEditarItem} onMarcar={(it) => alterar(it, { situacao: it.situacao === 'concluido' ? 'a_fazer' : 'concluido' })} />
       </section>
 
       {aberto && 'item' in aberto && !podeEditarItem(aberto.item) && <VerItem item={aberto.item} devs={devs} onClose={() => setAberto(null)} />}
@@ -258,12 +258,12 @@ function EstaSemana({ itens, devs, nomeProjeto, hoje, onOpen, podeMarcar, onMarc
               <ul className="space-y-1.5">
                 {meus.map((it) => (
                   <li key={it.id} className="flex items-start gap-1">
-                    <input type="checkbox" className="mt-2 size-4 shrink-0 accent-emerald-600" checked={it.situacao === 'feito'} disabled={!podeMarcar(it)}
-                      onChange={() => onMarcar(it)} aria-label={`Marcar “${it.titulo}” como feito`} title="Marcar como feito" />
+                    <input type="checkbox" className="mt-2 size-4 shrink-0 accent-emerald-600" checked={it.situacao === 'concluido'} disabled={!podeMarcar(it)}
+                      onChange={() => onMarcar(it)} aria-label={`Marcar “${it.titulo}” como concluído`} title="Marcar como concluído" />
                     <button type="button" onClick={() => onOpen(it)} className="flex min-w-0 flex-1 items-start gap-2 rounded-md p-1 text-left text-sm row-hover">
                       <span className="mt-1.5 size-2.5 shrink-0 rounded-sm" style={{ background: corDoProjeto(it.project_id) }} />
                       <span className="min-w-0 flex-1">
-                        <span className={clsx('block', (it.situacao === 'adiado' || it.situacao === 'feito') && 'line-through', it.situacao === 'feito' && 'text-slate-500')}>{it.titulo}</span>
+                        <span className={clsx('block', (it.situacao === 'em_pausa' || it.situacao === 'concluido') && 'line-through', it.situacao === 'concluido' && 'text-slate-500')}>{it.titulo}</span>
                         <span className="block text-xs text-slate-500">
                           {it.project_id ? nomeProjeto.get(it.project_id) ?? 'Projeto' : 'Sem projeto'} · {textoPeriodo(it.data_inicio, it.data_fim)}{it.horas_previstas ? ` · ${formatHours(it.horas_previstas)}` : ''}
                         </span>

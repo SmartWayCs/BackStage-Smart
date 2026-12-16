@@ -278,7 +278,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
               const proj = it.project_id ? nomeProjeto.get(it.project_id) : null
               const Tag = impressao ? 'div' : 'button'
               const mexe = !impressao && Boolean(onAlterar) && Boolean(podeEditarItem?.(it))
-              const feito = it.situacao === 'feito'
+              const feito = it.situacao === 'concluido'
               const com = pessoasDo(it).filter((p) => p !== d.id).map((p) => (devs.find((x) => x.id === p)?.nome ?? '').split(' ')[0]).filter(Boolean)
               const comTexto = com.length ? `com ${com.join(' e ')}` : ''
               return (
@@ -295,11 +295,11 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                   title={impressao ? `${it.titulo}${proj ? ` · ${proj}` : ''}` : undefined}
                   className={clsx('group relative z-10 mx-0.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md px-2 text-left text-white shadow-sm',
                     impressao ? 'text-[9px]' : 'transition hover:brightness-110', mexe && 'cursor-grab', arr?.moveu && arr.it.id === it.id && arr.user0 === d.id && 'opacity-30',
-                    it.situacao === 'adiado' && 'line-through',
+                    it.situacao === 'em_pausa' && 'line-through',
                     it.data_inicio < inicio && 'rounded-l-none', it.data_fim > fim && 'rounded-r-none')}
                   style={{ gridColumn: `${a + 2} / ${b + 3}`, gridRow: faixa + 1, background: cor, boxShadow: it.project_id ? `inset 5px 0 0 ${corProj}` : undefined, paddingLeft: it.project_id ? 12 : undefined }}>
                   <span className={clsx('flex min-w-0 items-center gap-1 font-semibold', !impressao && 'text-xs')}>
-                    {it.situacao === 'feito' && <Check size={impressao ? 9 : 12} className="shrink-0" />}
+                    {it.situacao === 'concluido' && <Check size={impressao ? 9 : 12} className="shrink-0" />}
                     {com.length > 0 && <Users size={impressao ? 9 : 12} className="shrink-0" aria-label={comTexto} />}
                     <span className="truncate">{it.titulo}</span>
                   </span>
@@ -310,11 +310,11 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                         onPointerDown={(e) => comecarArraste(e, it, 'ini', d.id)} />
                       <span aria-hidden className="absolute inset-y-0 right-0 w-2 cursor-ew-resize opacity-0 transition group-hover:bg-white/40 group-hover:opacity-100"
                         onPointerDown={(e) => comecarArraste(e, it, 'fim', d.id)} />
-                      <span role="checkbox" aria-checked={feito} aria-label={feito ? 'Desmarcar como feito' : 'Marcar como feito'} title={feito ? 'Desmarcar como feito' : 'Marcar como feito'}
+                      <span role="checkbox" aria-checked={feito} aria-label={feito ? 'Desmarcar como concluído' : 'Marcar como concluído'} title={feito ? 'Desmarcar como concluído' : 'Marcar como concluído'}
                         className={clsx('absolute right-2.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-black/25 transition hover:bg-black/40',
                           'opacity-0 group-hover:opacity-100')}
                         onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
-                        onClick={(e) => { e.stopPropagation(); onAlterar?.(it, { situacao: feito ? 'planejado' : 'feito' }) }}>
+                        onClick={(e) => { e.stopPropagation(); onAlterar?.(it, { situacao: feito ? 'a_fazer' : 'concluido' }) }}>
                         {feito ? <Check size={12} /> : <Circle size={11} />}
                       </span>
                     </>
@@ -343,7 +343,7 @@ function Cartao({ it, r, projeto, etapa, pessoas }: { it: CronogramaItem; r: DOM
     <div role="tooltip" className="pointer-events-none fixed z-50 animate-fade-in rounded-xl border border-slate-200 bg-white p-3.5 text-sm text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       style={{ left, width: larg, ...(embaixo ? { top: r.bottom + 6 } : { bottom: window.innerHeight - r.top + 6 }) }}>
       <div className="mb-2 flex items-start justify-between gap-2">
-        <p className={clsx('font-semibold leading-snug', it.situacao === 'adiado' && 'line-through')}>{it.titulo}</p>
+        <p className={clsx('font-semibold leading-snug', it.situacao === 'em_pausa' && 'line-through')}>{it.titulo}</p>
         <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', ESTADO_CLASS[estado])}>{ESTADO_LABEL[estado]}</span>
       </div>
       <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-xs">

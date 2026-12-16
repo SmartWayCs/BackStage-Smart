@@ -24,11 +24,18 @@ export function useStageMutations(projectId: string) {
     qc.invalidateQueries({ queryKey: ['activity', projectId] })
     qc.invalidateQueries({ queryKey: ['projects'] })
     qc.invalidateQueries({ queryKey: ['project', projectId] })
+    qc.invalidateQueries({ queryKey: ['stage-members'] })
+    qc.invalidateQueries({ queryKey: ['cronograma'] })
   }
   const create = useMutation({
-    mutationFn: async (v: { nome: string; posicao: number; status?: EtapaStatus }) => {
-      const { error } = await supabase.from('project_stages').insert({ project_id: projectId, ...v })
+    mutationFn: async ({ responsaveis, ...v }: { nome: string; posicao: number; status?: EtapaStatus; data_inicio?: string; prazo?: string; responsaveis?: string[] }) => {
+      const { data, error } = await supabase.from('project_stages').insert({ project_id: projectId, ...v }).select('id').single()
       if (error) throw error
+      // Com datas e responsáveis, o banco já coloca a etapa no Cronograma.
+      if (responsaveis?.length) {
+        const { error: mErr } = await supabase.from('stage_members').insert(responsaveis.map((user_id) => ({ stage_id: data.id, user_id })))
+        if (mErr) throw mErr
+      }
     },
     onSettled: refresh,
   })

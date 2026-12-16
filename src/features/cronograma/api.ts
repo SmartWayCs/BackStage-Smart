@@ -22,7 +22,13 @@ export function useCronograma(de: string, ate: string) {
 
 export function useCronogramaMutations() {
   const qc = useQueryClient()
-  const refresh = () => qc.invalidateQueries({ queryKey: ['cronograma'] })
+  // Tarefa ligada a uma etapa muda a etapa também (datas, status, responsáveis).
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['cronograma'] })
+    qc.invalidateQueries({ queryKey: ['stages'] })
+    qc.invalidateQueries({ queryKey: ['stage-members'] })
+    qc.invalidateQueries({ queryKey: ['projects'] })
+  }
   const create = useMutation({
     mutationFn: async (v: Insert) => {
       const { error } = await supabase.from('cronograma_itens').insert(v)

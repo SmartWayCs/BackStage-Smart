@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { CronogramaItem, Database } from '@/types/database.types'
 
@@ -9,6 +9,8 @@ type Update = Database['public']['Tables']['cronograma_itens']['Update']
 export function useCronograma(de: string, ate: string) {
   return useQuery({
     queryKey: ['cronograma', de, ate],
+    // Ao rolar a grade o período cresce: mantém os itens na tela enquanto busca o resto.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await supabase.from('cronograma_itens').select('*')
         .lte('data_inicio', ate).gte('data_fim', de).order('data_inicio')

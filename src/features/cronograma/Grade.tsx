@@ -60,7 +60,8 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
   const inicio = cols[0]!.ini
   const fim = cols[total - 1]!.fim
   const colNome = impressao ? 110 : 180
-  const gridCols = `${colNome}px repeat(${total}, minmax(${largura}px, 1fr))`
+  // Na tela cada dia tem largura fixa (a grade rola de lado); no PDF as colunas dividem a folha.
+  const gridCols = largura ? `${colNome}px repeat(${total}, ${largura}px)` : `${colNome}px repeat(${total}, minmax(0, 1fr))`
   const compacto = altura < 40
 
   // ---------- seleção arrastando ----------
@@ -162,14 +163,16 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
     return { a, b }
   }
 
-  const cabecalho = clsx('truncate border-r px-1.5 py-1', borda)
+  // overflow-clip (e não hidden) para o rótulo poder grudar na esquerda enquanto a grade rola.
+  const cabecalho = clsx('overflow-clip whitespace-nowrap border-r px-1.5 py-1', borda)
+  const rotulo = (t: string) => impressao ? t : <span className="sticky" style={{ left: colNome + 8 }}>{t}</span>
   return (
     <div style={impressao ? undefined : { minWidth: colNome + total * largura }} className={clsx('select-none', arr?.moveu && (arr.tipo === 'mover' ? 'cursor-grabbing' : 'cursor-ew-resize'))}>
-      <div className={clsx('grid border-b', borda, impressao ? 'bg-slate-100' : 'bg-slate-50 dark:bg-slate-900/60')} style={{ gridTemplateColumns: gridCols }}>
+      <div className={clsx('grid border-b', borda, impressao ? 'bg-slate-100' : 'sticky top-0 z-30 bg-slate-50 dark:bg-slate-900')} style={{ gridTemplateColumns: gridCols }} data-cabecalho>
         <div className={clsx('border-r', borda, impressao ? 'bg-slate-100' : 'sticky left-0 z-20 bg-slate-50 dark:bg-slate-900')} style={{ gridColumn: 1, gridRow: `1 / span ${modo === 'dia' ? 3 : 2}` }} />
         {meses.map((g) => (
           <div key={g.k} className={clsx(cabecalho, 'font-mono text-[11px] font-semibold uppercase tracking-wider', impressao ? 'text-slate-700' : 'text-slate-600 dark:text-slate-300')}
-            style={{ gridColumn: `${g.i + 2} / span ${g.n}`, gridRow: 1 }}>{g.k}</div>
+            style={{ gridColumn: `${g.i + 2} / span ${g.n}`, gridRow: 1 }}>{rotulo(g.k)}</div>
         ))}
         {semanas.map((g) => {
           const sexta = cols[g.i + g.n - 1]!.fim
@@ -177,7 +180,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
           return (
             <Tag key={g.k} {...(Tag === 'button' ? { type: 'button' as const, onClick: () => onSemana!(g.c.ini, sexta), title: `Novo item na semana de ${textoSemana(g.k)}` } : {})}
               className={clsx(cabecalho, 'border-t text-left text-[11px] text-slate-600 dark:text-slate-300', Tag === 'button' && 'transition hover:bg-brand/10 hover:text-brand')}
-              style={{ gridColumn: `${g.i + 2} / span ${g.n}`, gridRow: 2 }}>Semana {diaMes(g.k)}</Tag>
+              style={{ gridColumn: `${g.i + 2} / span ${g.n}`, gridRow: 2 }}>{rotulo(`Semana ${diaMes(g.k)}`)}</Tag>
           )
         })}
         {cols.map((c, i) => (
@@ -209,7 +212,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
         return (
           <div key={d.id} className={clsx('grid border-b', borda, impressao && 'break-inside-avoid')}
             style={{ gridTemplateColumns: gridCols, gridTemplateRows: `repeat(${nFaixas}, ${altura}px)`, rowGap: 4, paddingBlock: 6 }}>
-            <div className={clsx('flex flex-col justify-center border-r px-3', borda, impressao ? 'bg-white' : 'sticky left-0 z-20 bg-white dark:bg-slate-900')}
+            <div data-nome className={clsx('flex flex-col justify-center border-r px-3', borda, impressao ? 'bg-white' : 'sticky left-0 z-20 bg-white dark:bg-slate-900')}
               style={{ gridColumn: 1, gridRow: `1 / span ${nFaixas}`, marginBlock: -6 }}>
               <span className={clsx('truncate font-semibold', impressao ? 'text-[11px] text-slate-900' : 'text-sm')}>{d.nome}</span>
               <span className="text-[11px] text-slate-500">{meus.length} {meus.length === 1 ? 'item' : 'itens'}</span>
@@ -268,7 +271,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                         onPointerDown={(e) => comecarArraste(e, it, 'fim')} />
                       <span role="checkbox" aria-checked={feito} aria-label={feito ? 'Desmarcar como feito' : 'Marcar como feito'} title={feito ? 'Desmarcar como feito' : 'Marcar como feito'}
                         className={clsx('absolute right-2.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-black/25 transition hover:bg-black/40',
-                          feito ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')}
+                          'opacity-0 group-hover:opacity-100')}
                         onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
                         onClick={(e) => { e.stopPropagation(); onAlterar?.(it, { situacao: feito ? 'planejado' : 'feito' }) }}>
                         {feito ? <Check size={12} /> : <Circle size={11} />}

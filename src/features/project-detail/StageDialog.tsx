@@ -78,7 +78,7 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
               {ETAPA_STATUS_ORDER.map((s) => <option key={s} value={s}>{ETAPA_STATUS_LABEL[s]}</option>)}</select></label>
         </fieldset>
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Partes da etapa">
+        <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Partes da etapa">
           {tabs.map((t) => {
             const active = tab === t.id
             return (
@@ -166,13 +166,13 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="flex flex-wrap-reverse items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
           {canEdit
             ? <button type="button" className="btn-ghost text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" onClick={() => {
                 if (window.confirm(`Excluir a etapa "${stage.nome}" e as imagens dela?`)) removeStage.mutate(stage.id, { onSuccess: onClose })
               }}><Trash2 size={14} />Excluir etapa</button>
             : <span />}
-          <div className="flex gap-2">
+          <div className="ml-auto flex gap-2">
             <button type="button" className="btn-ghost" onClick={onClose}>{canEdit ? 'Cancelar' : 'Fechar'}</button>
             {canEdit && <button className="btn-primary" disabled={update.isPending || !nome.trim()}>{update.isPending ? 'Salvando…' : 'Salvar etapa'}</button>}
           </div>

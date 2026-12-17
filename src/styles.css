@@ -20,7 +20,7 @@
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition duration-200 active:scale-95 disabled:opacity-50; }
   .btn-primary { @apply btn bg-brand text-white hover:-translate-y-px hover:bg-brand-dark hover:shadow-lg hover:shadow-brand/30; }
   .btn-ghost { @apply btn text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800; }
-  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand dark:border-slate-700 dark:bg-slate-900; }
+  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-brand sm:text-sm focus:ring-1 focus:ring-brand dark:border-slate-700 dark:bg-slate-900; }
   .card { @apply rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900; }
 }
 
@@ -40,6 +40,12 @@
   --chart-ink: #f1f5f9;
   --chart-surface: #0f172a;
   --accent-pink: #e5679a;
+}
+
+/* Faixa que rola para o lado sem mostrar a barra (abas no celular) */
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 /* ---------- interações de hover ---------- */

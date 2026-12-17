@@ -49,18 +49,18 @@ function Lightbox({ images, urls, start, onClose }: { images: Arquivo[]; urls: R
   const url = urls[cur.arquivo_url]
   return createPortal(
     <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-black/85 p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label="Mídia ampliada">
-      <button className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
+      <button className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
       {images.length > 1 && <>
-        <button className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onMouseDown={(e) => e.stopPropagation()} onClick={() => go(-1)} aria-label="Anterior"><ChevronLeft size={24} /></button>
-        <button className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onMouseDown={(e) => e.stopPropagation()} onClick={() => go(1)} aria-label="Próxima"><ChevronRight size={24} /></button>
+        <button className="absolute left-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 sm:left-4 sm:bg-white/10 p-2 text-white hover:bg-white/20" onMouseDown={(e) => e.stopPropagation()} onClick={() => go(-1)} aria-label="Anterior"><ChevronLeft size={24} /></button>
+        <button className="absolute right-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 sm:right-4 sm:bg-white/10 p-2 text-white hover:bg-white/20" onMouseDown={(e) => e.stopPropagation()} onClick={() => go(1)} aria-label="Próxima"><ChevronRight size={24} /></button>
       </>}
       <figure className="flex max-h-full max-w-5xl flex-col items-center gap-3" onMouseDown={(e) => e.stopPropagation()}>
-        {!url ? <div className="skeleton h-64 w-96" />
+        {!url ? <div className="skeleton h-64 w-[min(24rem,85vw)]" />
           : isVideoName(cur.nome)
             ? <video key={cur.id} src={url} controls autoPlay playsInline className="max-h-[80vh] max-w-full rounded-lg bg-black shadow-2xl" />
-            : <img src={url} alt={cur.nome} className="max-h-[80vh] rounded-lg object-contain shadow-2xl" />}
-        <figcaption className="flex items-center gap-3 text-sm text-white/80">
-          <span>{cur.nome}</span><span className="tabular-nums text-white/50">{i + 1}/{images.length}</span>
+            : <img src={url} alt={cur.nome} className="max-h-[80vh] max-w-full rounded-lg object-contain shadow-2xl" />}
+        <figcaption className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-white/80">
+          <span className="break-all">{cur.nome}</span><span className="tabular-nums text-white/50">{i + 1}/{images.length}</span>
           {url && <a href={url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 hover:text-white"><Download size={14} />Abrir</a>}
         </figcaption>
       </figure>
@@ -94,7 +94,7 @@ export function Gallery<T extends Arquivo>({ items, canEdit, onDelete, empty = '
                     : <img src={urls[a.arquivo_url]} alt={a.nome} loading="lazy" className="size-full object-cover transition duration-300 group-hover:scale-105" />}
               </button>
               {can(a) && (
-                <button type="button" className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-red-600 group-hover:opacity-100" aria-label={`Excluir ${a.nome}`}
+                <button type="button" className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-red-600 group-hover:opacity-100 [@media(hover:none)]:opacity-100" aria-label={`Excluir ${a.nome}`}
                   onClick={() => { if (window.confirm(`Excluir “${a.nome}”?`)) onDelete(a) }}><Trash2 size={13} /></button>
               )}
             </li>

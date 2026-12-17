@@ -107,8 +107,8 @@ export function IntegrationsPage() {
         <button className="btn-primary rounded-xl px-4 py-2.5" onClick={() => setCreating(true)}><Plus size={16} />Nova chave</button>
       </header>
 
-      <div className="card overflow-hidden">
-        <table className="w-full text-left text-sm">
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800"><tr>
             <th className="p-3 font-medium">Nome</th><th className="p-3 font-medium">Chave</th><th className="p-3 font-medium">Criada</th><th className="p-3 font-medium">Último uso</th><th className="p-3 font-medium">Situação</th><th className="p-3" />
           </tr></thead>
@@ -135,7 +135,7 @@ export function IntegrationsPage() {
       </div>
       {tokens.error && <p className="text-sm text-red-600">Erro ao carregar. A migration das chaves já foi rodada?</p>}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 break-words lg:grid-cols-2 [&>*]:min-w-0">
         <section className="card space-y-4 p-5">
           <h2 className="font-semibold">Como chamar a API</h2>
           <p className="text-sm text-slate-500">Todas as chamadas são <strong>POST</strong> para o mesmo endereço, com a chave no cabeçalho <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">x-api-key</code> e um JSON com a <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">action</code>.</p>

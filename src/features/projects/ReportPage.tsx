@@ -150,8 +150,8 @@ export function ReportPage() {
       {(projects.isLoading || stages.isLoading) && <div className="skeleton h-64" />}
 
       {projects.data && (
-        <article className="print-sheet rounded-xl border border-slate-200 bg-white p-8 text-slate-900 shadow-sm">
-          <header className="flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <article className="print-sheet rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm sm:p-8">
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div className="flex items-center gap-3">
               <img src="/logo.png" alt="" width={40} height={40} />
               <div>
@@ -180,7 +180,7 @@ export function ReportPage() {
           {list.length > 1 && (
             <section className="mt-6">
               <h3 className="mb-2 text-sm font-bold">Resumo dos projetos</h3>
-              <table className="w-full border-collapse">
+              <div className="overflow-x-auto print:overflow-visible"><table className="w-full min-w-[640px] border-collapse print:min-w-0">
                 <thead><tr>{['Projeto', 'Prioridade', 'Responsáveis', 'Prazo', 'Etapas', 'Progresso', 'Horas (real./prev.)'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                 <tbody>
                   {list.map((p) => {
@@ -200,7 +200,7 @@ export function ReportPage() {
                     )
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </section>
           )}
 
@@ -215,7 +215,7 @@ export function ReportPage() {
                 <p className="mt-1 text-xs text-slate-600">Responsáveis: {names(p.responsaveis_ids)} · Previsão do projeto: {formatHours(p.horas_previstas)}</p>
                 {p.situacao_atual && <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900"><strong>Situação atual:</strong> {p.situacao_atual}</p>}
                 {st.length ? (
-                  <table className="mt-3 w-full border-collapse">
+                  <div className="mt-3 overflow-x-auto print:overflow-visible"><table className="w-full min-w-[640px] border-collapse print:min-w-0">
                     <thead><tr>{['Etapa', 'Status', 'Responsáveis', 'Início → Prazo', 'Horas (real./prev.)', 'Atenção'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                     <tbody>
                       {st.map((s) => (
@@ -232,7 +232,7 @@ export function ReportPage() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 ) : <p className="mt-2 text-xs text-slate-500">Sem etapas cadastradas.</p>}
               </section>
             )

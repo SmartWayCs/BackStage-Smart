@@ -95,7 +95,8 @@ export function CalendarPage() {
 
       {(projects.isLoading || stages.isLoading) && <div className="skeleton h-96" />}
 
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
+        <div className="min-w-[640px]">
         <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60">
           {WEEK.map((d) => <div key={d} className="px-2 py-2 text-center font-mono text-[11px] uppercase tracking-wider text-slate-500">{d}</div>)}
         </div>
@@ -121,6 +122,7 @@ export function CalendarPage() {
               </div>
             )
           })}
+        </div>
         </div>
       </div>
       <p className="text-xs text-slate-500">A cor da etapa segue o status. A bandeirinha (cor escura) marca o prazo do projeto. O arquivo .ics tem só o que ainda não foi concluído.</p>

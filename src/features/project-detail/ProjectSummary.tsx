@@ -81,7 +81,7 @@ export function ProjectSummary({ project, onEdit }: { project: ProjectRow; onEdi
         </div>
       </div>
 
-      <dl className="mt-5 grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 dark:border-slate-800">
+      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-slate-100 pt-5 lg:grid-cols-3 xl:grid-cols-6 dark:border-slate-800">
         <Meta label="Responsáveis"><AvatarStack people={ownersOf(project, profiles)} /></Meta>
         <Meta label="Início"><span className="inline-flex items-center gap-1.5"><CalendarDays size={14} className="text-slate-400" />{formatDate(project.data_inicio)}</span></Meta>
         <Meta label="Prazo">

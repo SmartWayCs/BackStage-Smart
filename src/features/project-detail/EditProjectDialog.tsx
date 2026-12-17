@@ -44,7 +44,7 @@ export function EditProjectDialog({ project, onClose }: { project: ProjectRow; o
         <label className={label}><span>Descrição</span>
           <textarea className="input" rows={4} value={descricao} onChange={(e) => setDescricao(e.target.value)} /></label>
         <div className="space-y-1 text-sm"><span>Responsáveis</span><MemberPicker value={responsaveis} onChange={setResponsaveis} /></div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className={label}><span>Prioridade</span>
             <select className="input" value={prioridade} onChange={(e) => setPrioridade(e.target.value as Priority)}>
               {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</select></label>
@@ -58,16 +58,16 @@ export function EditProjectDialog({ project, onClose }: { project: ProjectRow; o
             <input className="input" type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
           <label className={label}><span>Prazo (opcional)</span>
             <input className="input" type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} /></label>
-          <label className={`${label} col-span-2`}><span>Tags (separadas por vírgula)</span>
+          <label className={`${label} sm:col-span-2`}><span>Tags (separadas por vírgula)</span>
             <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /></label>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="flex flex-wrap-reverse items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
           <button type="button" className="btn-ghost text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" onClick={() => {
             if (window.confirm(`Excluir o projeto "${project.nome}" e tudo dentro dele (etapas, tarefas, ideias, comentários)?`))
               del.mutate(project.id, { onSuccess: () => navigate('/') })
           }}><Trash2 size={14} />Excluir projeto</button>
-          <div className="flex gap-2">
+          <div className="ml-auto flex gap-2">
             <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
             <button className="btn-primary" disabled={update.isPending || !nome.trim()}>{update.isPending ? 'Salvando…' : 'Salvar'}</button>
           </div>

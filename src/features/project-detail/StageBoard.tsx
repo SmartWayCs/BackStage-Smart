@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowLeft, ArrowRight, CalendarDays, Clock, Columns3, GripVertical, ImageIcon, LayoutGrid, Layers, Lock, Pencil, Plus } from 'lucide-react'
@@ -65,7 +65,7 @@ export function StageBoard({ projectId }: { projectId: string }) {
   const canDrag = canEdit && filter === 'todas'
   const justDragged = useRef(false) // o fim de um arrasto não deve abrir os detalhes
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
   )
   const visible = filter === 'todas' ? stages : stages.filter((s) => s.status === filter)
@@ -215,7 +215,7 @@ export function StageBoard({ projectId }: { projectId: string }) {
                   <div className="flex items-center justify-between">
                     <span className="flex min-w-0 items-center"><AvatarStack people={people} /></span>
                     {canEdit && filter === 'todas' && (
-                      <span className="flex gap-0.5 opacity-0 transition group-hover:opacity-100">
+                      <span className="flex gap-0.5 opacity-0 transition group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                         <button className="btn-ghost p-1" disabled={idx === 0} aria-label="Mover antes" onClick={(e) => { e.stopPropagation(); move(s, -1) }}><ArrowLeft size={14} /></button>
                         <button className="btn-ghost p-1" disabled={idx === stages.length - 1} aria-label="Mover depois" onClick={(e) => { e.stopPropagation(); move(s, 1) }}><ArrowRight size={14} /></button>
                       </span>

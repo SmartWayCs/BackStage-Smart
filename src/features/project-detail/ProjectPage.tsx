@@ -43,7 +43,7 @@ function ProjectBody({ project }: { project: ProjectRow }) {
     <>
       <ProjectSummary project={project} onEdit={() => setEditing(true)} />
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800" role="tablist" aria-label="Partes do projeto">
+      <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800" role="tablist" aria-label="Partes do projeto">
         {tabs.map((t) => {
           const active = t.id === current
           return (

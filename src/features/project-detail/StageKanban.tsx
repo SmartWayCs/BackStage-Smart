@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { DndContext, DragOverlay, PointerSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CalendarDays, Clock, ImageIcon, Lock, Pencil } from 'lucide-react'
@@ -81,7 +81,7 @@ export function StageKanban({ stages, canEdit, people, images, onOpen, onEdit, o
   const [activeId, setActiveId] = useState<string | null>(null)
   const justDragged = useRef(false)
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
   )
   const byStatus = useMemo(() => {

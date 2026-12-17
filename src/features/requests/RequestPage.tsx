@@ -145,7 +145,7 @@ export function RequestPage() {
         {upload.isPending && <p className="text-xs text-slate-500">Enviando arquivos…</p>}
       </section>
 
-      <section className="card p-6">
+      <section className="card p-4 sm:p-6">
         <div className="mb-4 flex gap-1" role="tablist">
           {([['conversa', MessageSquare, `Conversa (${comments.length})`], ['historico', History, 'Histórico']] as const).map(([v, Icon, l]) => (
             <button key={v} role="tab" aria-selected={aba === v} onClick={() => setAba(v)}
@@ -170,7 +170,7 @@ export function RequestPage() {
                       {daTi && <span className="rounded bg-slate-200 px-1 text-[10px] font-semibold uppercase dark:bg-slate-700">TI</span>}
                       <span>{formatDateTime(c.created_at)}</span>
                       {(mine || profile?.role === 'ti') && (
-                        <button className="ml-auto text-slate-400 opacity-0 transition hover:text-red-600 group-hover:opacity-100" aria-label="Apagar mensagem"
+                        <button className="ml-auto text-slate-400 opacity-0 transition hover:text-red-600 group-hover:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Apagar mensagem"
                           onClick={() => { if (window.confirm('Apagar esta mensagem? Os anexos dela continuam no pedido.')) removeComment.mutate({ id, commentId: c.id }) }}><Trash2 size={13} /></button>
                       )}
                     </div>

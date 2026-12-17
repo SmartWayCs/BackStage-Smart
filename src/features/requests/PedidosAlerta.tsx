@@ -45,22 +45,22 @@ export function PedidosAlerta() {
     <section role="alert" aria-label={titulo}
       className={clsx('animate-fade-up overflow-hidden rounded-2xl border-2 shadow-lg',
         grave ? 'border-red-300 bg-red-50 shadow-red-500/10 dark:border-red-900 dark:bg-red-950/30' : 'border-amber-300 bg-amber-50 shadow-amber-500/10 dark:border-amber-900 dark:bg-amber-950/30')}>
-      <header className="flex flex-wrap items-center gap-3 px-5 py-4">
+      <header className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
         <span className={clsx('grid size-10 place-items-center rounded-full text-white', grave ? 'bg-red-500' : 'bg-amber-500')}>
           {canEdit ? <BellRing size={18} className="animate-[wiggle_1s_ease-in-out_infinite_2s]" /> : <Hourglass size={18} />}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-56">
           <h2 className={clsx('text-lg font-bold tracking-tight', grave ? 'text-red-900 dark:text-red-100' : 'text-amber-900 dark:text-amber-100')}>{titulo}</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {canEdit ? 'Analise, peça mais informação, aprove com prazo ou recuse.' : 'Responda a TI ou confirme se a solução ficou certa.'}
           </p>
         </div>
-        <Link to="/pedidos" className="btn-primary rounded-xl px-4 py-2">Ver pedidos<ArrowRight size={15} /></Link>
+        <Link to="/pedidos" className="btn-primary w-full rounded-xl px-4 py-2.5 sm:w-auto">Ver pedidos<ArrowRight size={15} /></Link>
       </header>
       <ul className="divide-y divide-black/5 border-t border-black/5 bg-white/60 dark:divide-white/5 dark:border-white/5 dark:bg-slate-900/40">
         {pendentes.slice(0, MAX).map((p) => (
           <li key={p.id}>
-            <Link to={`/pedidos/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 transition hover:bg-white dark:hover:bg-slate-900">
+            <Link to={`/pedidos/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition sm:px-5 hover:bg-white dark:hover:bg-slate-900">
               <span className="font-mono text-xs text-slate-500">#{p.numero}</span>
               <span className="min-w-0 flex-1 truncate font-medium">{p.titulo}</span>
               {p.para_trabalho && <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300"><AlertOctagon size={12} />Parando o trabalho</span>}

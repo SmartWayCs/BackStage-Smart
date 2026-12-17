@@ -64,7 +64,7 @@ export function UsersPage() {
       </header>
 
       {all.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <StatTile icon={Users} label="Usuários" value={all.length} delay={0} />
           <StatTile icon={Wrench} label="TI" value={count('ti')} delay={120} />
           <StatTile icon={Eye} label="Supervisão" value={count('supervisao')} tone="green" delay={180} />

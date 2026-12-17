@@ -37,7 +37,7 @@ export function ProjectForm({ onSubmit, busy, onCancel }: {
       <label className={label}><span>Descrição</span>
         <textarea className="input" rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} /></label>
       <div className="space-y-1 text-sm"><span>Responsáveis</span><MemberPicker value={responsaveis} onChange={setResponsaveis} /></div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}><span>Prioridade</span>
           <select className="input" value={prioridade} onChange={(e) => setPrioridade(e.target.value as Priority)}>
             {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</select></label>

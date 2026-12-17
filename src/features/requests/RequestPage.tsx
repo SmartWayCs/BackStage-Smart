@@ -170,7 +170,7 @@ export function RequestPage() {
                       {daTi && <span className="rounded bg-slate-200 px-1 text-[10px] font-semibold uppercase dark:bg-slate-700">TI</span>}
                       <span>{formatDateTime(c.created_at)}</span>
                       {(mine || profile?.role === 'ti') && (
-                        <button className="ml-auto text-slate-400 opacity-0 transition hover:text-red-600 group-hover:opacity-100" aria-label="Apagar mensagem"
+                        <button className="ml-auto text-slate-400 opacity-0 transition hover:text-red-600 group-hover:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Apagar mensagem"
                           onClick={() => { if (window.confirm('Apagar esta mensagem? Os anexos dela continuam no pedido.')) removeComment.mutate({ id, commentId: c.id }) }}><Trash2 size={13} /></button>
                       )}
                     </div>

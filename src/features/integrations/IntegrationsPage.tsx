@@ -107,8 +107,8 @@ export function IntegrationsPage() {
         <button className="btn-primary rounded-xl px-4 py-2.5" onClick={() => setCreating(true)}><Plus size={16} />Nova chave</button>
       </header>
 
-      <div className="card overflow-hidden">
-        <table className="w-full text-left text-sm">
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800"><tr>
             <th className="p-3 font-medium">Nome</th><th className="p-3 font-medium">Chave</th><th className="p-3 font-medium">Criada</th><th className="p-3 font-medium">Último uso</th><th className="p-3 font-medium">Situação</th><th className="p-3" />
           </tr></thead>

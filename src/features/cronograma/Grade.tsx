@@ -115,7 +115,8 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
   arrRef.current = arr
   /** linha = pessoa da linha onde o bloco foi pego (numa tarefa dividida, só ela troca). */
   function comecarArraste(e: React.PointerEvent, it: CronogramaItem, tipo: Arraste['tipo'], linha: string) {
-    if (e.button !== 0) return
+    // No toque o dedo rola a grade; arrastar fica para o mouse. O toque só abre o item.
+    if (e.button !== 0 || e.pointerType === 'touch') return
     esconder()
     e.stopPropagation()
     e.preventDefault()
@@ -252,7 +253,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
             </div>
             {cols.map((c, i) => (
               <div key={c.ini} data-col={i} data-user={d.id}
-                onPointerDown={editavel ? (e) => { if (e.button === 0) { e.preventDefault(); setSel({ userId: d.id, a: i, b: i }) } } : undefined}
+                onPointerDown={editavel ? (e) => { if (e.button === 0 && e.pointerType !== 'touch') { e.preventDefault(); setSel({ userId: d.id, a: i, b: i }) } } : undefined}
                 className={clsx(borderCol(c), contemHoje(c) ? 'bg-brand/5 dark:bg-brand/10' : naFoco(c) ? 'bg-brand/[0.07]' : semanaPar(c) && listra, editavel && 'cursor-cell hover:bg-brand/10')}
                 style={{ gridColumn: i + 2, gridRow: `1 / span ${nFaixas}`, marginBlock: -6 }} />
             ))}
@@ -287,7 +288,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                   // Clique pelo teclado (detail 0) abre; com o mouse quem decide é o soltar do arraste.
                   onClick: (e: React.MouseEvent) => { if (e.detail === 0) onAbrir?.(it) },
                   onPointerDown: (e: React.PointerEvent) => mexe ? comecarArraste(e, it, 'mover', d.id) : e.stopPropagation(),
-                  onPointerUp: mexe ? undefined : () => onAbrir?.(it),
+                  onPointerUp: (e: React.PointerEvent) => { if (!mexe || e.pointerType === 'touch') onAbrir?.(it) },
                   onMouseEnter: (e: React.MouseEvent<HTMLElement>) => { if (!arr) { setFoco(it); mostrar(it, e.currentTarget) } },
                   onMouseLeave: esconder,
                   'aria-label': `${it.titulo} · ${ESTADO_LABEL[estado]} · ${textoPeriodo(it.data_inicio, it.data_fim)}`,
@@ -312,7 +313,7 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
                         onPointerDown={(e) => comecarArraste(e, it, 'fim', d.id)} />
                       <span role="checkbox" aria-checked={feito} aria-label={feito ? 'Desmarcar como concluído' : 'Marcar como concluído'} title={feito ? 'Desmarcar como concluído' : 'Marcar como concluído'}
                         className={clsx('absolute right-2.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-black/25 transition hover:bg-black/40',
-                          'opacity-0 group-hover:opacity-100')}
+                          'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100')}
                         onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
                         onClick={(e) => { e.stopPropagation(); onAlterar?.(it, { situacao: feito ? 'a_fazer' : 'concluido' }) }}>
                         {feito ? <Check size={12} /> : <Circle size={11} />}

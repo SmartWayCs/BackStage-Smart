@@ -95,7 +95,7 @@ export function ProjectsPage() {
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Portfólio da TI</p>
           <h1 className="text-3xl font-bold tracking-tight">Projetos</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900" role="group" aria-label="Visão">
             {([['grade', LayoutGrid, 'Grade'], ['lista', LayoutList, 'Lista']] as const).map(([v, Icon, label]) => (
               <button key={v} onClick={() => changeView(v)} aria-pressed={view === v}

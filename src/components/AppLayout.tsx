@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CalendarDays, CalendarRange, ChevronDown, FileText, KeyRound, LogOut, Moon, Plug, Sun, Tv, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CalendarRange, ChevronDown, FileText, KeyRound, LogOut, Menu, Moon, Plug, Sun, Tv, X, type LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -57,6 +58,43 @@ function MoreMenu({ isAdmin }: { isAdmin: boolean }) {
   )
 }
 
+/** Menu do celular: abre por baixo da barra com todas as telas, inclusive as do "Mais". */
+function MobileMenu({ open, onClose, isAdmin, novos, children }: { open: boolean; onClose: () => void; isAdmin: boolean; novos: number; children: ReactNode }) {
+  const { pathname } = useLocation()
+  useEffect(() => { onClose() }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [open, onClose])
+  if (!open) return null
+  const item = ({ isActive }: { isActive: boolean }) =>
+    clsx('flex items-center gap-2.5 rounded-lg px-3 py-3 text-base font-medium', isActive ? 'bg-white/20 text-white' : 'text-white/80 active:bg-white/10')
+  const extra = isAdmin ? [...MORE, { to: '/admin/integracoes', label: 'Integrações', icon: Plug }] : MORE
+  // Portal: o header tem backdrop-blur, que prenderia o position:fixed dentro dele.
+  return createPortal(
+    <div className="no-print fixed inset-x-0 bottom-0 top-[var(--header-h)] z-30 animate-fade-in overflow-y-auto bg-[#071235]/95 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <nav className="grid gap-0.5">
+        <NavLink to="/" end className={item}>Projetos</NavLink>
+        <NavLink to="/cronograma" className={item}>Cronograma</NavLink>
+        <NavLink to="/quadro" className={item}>Quadro</NavLink>
+        <NavLink to="/pedidos" className={item}>Pedidos{novos > 0 && <span className="rounded-full bg-accent px-1.5 text-xs font-bold text-navy-950">{novos}</span>}</NavLink>
+        <NavLink to="/minhas-etapas" className={item}>Minhas etapas</NavLink>
+        <NavLink to="/dashboard" className={item}>Dashboard</NavLink>
+        <NavLink to="/novidades" className={item}>Novidades</NavLink>
+        {isAdmin && <NavLink to="/admin/usuarios" className={item}>Usuários</NavLink>}
+        <div className="my-2 border-t border-white/10" />
+        {extra.map((m) => <NavLink key={m.to} to={m.to} className={item}><m.icon size={17} />{m.label}</NavLink>)}
+      </nav>
+      <div className="mt-4 border-t border-white/10 pt-4">{children}</div>
+    </div>,
+    document.body,
+  )
+}
+
 export function AppLayout() {
   const { profile, signOut } = useAuth()
   const { isAdmin, canEdit } = usePermissions()
@@ -68,19 +106,25 @@ export function AppLayout() {
   const { dark, toggle } = useTheme()
   const { pathname } = useLocation()
   useRealtimeSync(true)
+  const [menu, setMenu] = useState(false)
+  const fecharMenu = useCallback(() => setMenu(false), [])
 
   const link = ({ isActive }: { isActive: boolean }) =>
     clsx('rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-px',
       isActive ? 'bg-white/20 text-white shadow-inner shadow-white/10' : 'text-white/70 hover:bg-white/10 hover:text-white')
 
   return (
-    <div className="min-h-screen">
-      <header className="no-print sticky top-0 z-10 border-b border-white/10 bg-[#071235]/40 text-white backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-4 py-2 sm:px-6">
-          <NavLink to="/" className="group mr-3 flex items-center gap-2 font-semibold tracking-tight">
-            <img src="/logo.png" alt="" width={34} height={34} className="drop-shadow transition-transform duration-500 group-hover:rotate-[360deg] group-hover:scale-110" />BackStage Smart
+    <div className="min-h-screen [--header-h:calc(3.5rem+env(safe-area-inset-top))]">
+      <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-[#071235]/40 pt-[env(safe-area-inset-top)] text-white backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-1 px-3 sm:gap-2 sm:px-6 lg:h-auto lg:min-h-14 lg:flex-wrap lg:py-2">
+          <button className={clsx(iconBtn, 'relative -ml-1 lg:hidden')} onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={menu ? 'Fechar menu' : 'Abrir menu'}>
+            {menu ? <X size={20} /> : <Menu size={20} />}
+            {!menu && novos > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent" aria-hidden />}
+          </button>
+          <NavLink to="/" className="group mr-auto flex min-w-0 items-center gap-2 font-semibold tracking-tight lg:mr-3">
+            <img src="/logo.png" alt="" width={34} height={34} className="size-8 shrink-0 drop-shadow transition-transform duration-500 group-hover:rotate-[360deg] group-hover:scale-110 lg:size-[34px]" /><span className="truncate">BackStage Smart</span>
           </NavLink>
-          <nav className="flex flex-1 flex-wrap gap-1">
+          <nav className="hidden flex-1 flex-wrap gap-1 lg:flex">
             <NavLink to="/" end className={link}>Projetos</NavLink>
             <NavLink to="/cronograma" className={link}>Cronograma</NavLink>
             <NavLink to="/quadro" className={link}>Quadro</NavLink>
@@ -91,21 +135,28 @@ export function AppLayout() {
             <MoreMenu isAdmin={isAdmin} />
             {isAdmin && <NavLink to="/admin/usuarios" className={link}>Usuários</NavLink>}
           </nav>
-          <span className="hidden font-mono text-[11px] uppercase tracking-wider text-white/60 sm:inline">
+          <span className="hidden font-mono text-[11px] uppercase tracking-wider text-white/60 xl:inline">
             {profile?.nome} · {profile && ROLE_LABEL[profile.role]}
           </span>
           <NotificationBell iconClass={iconBtn} />
+          <MobileMenu open={menu} onClose={fecharMenu} isAdmin={isAdmin} novos={novos}>
+            <p className="px-3 pb-3 font-mono text-[11px] uppercase tracking-wider text-white/60">{profile?.nome} · {profile && ROLE_LABEL[profile.role]}</p>
+            <div className="grid gap-0.5">
+              <NavLink to="/trocar-senha" className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-base text-white/80 active:bg-white/10"><KeyRound size={17} />Minha senha</NavLink>
+              <button className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-left text-base text-white/80 active:bg-white/10" onClick={signOut}><LogOut size={17} />Sair</button>
+            </div>
+          </MobileMenu>
           <button className={clsx(iconBtn, 'group')} onClick={toggle} aria-label="Alternar tema">
             <span className="inline-block transition-transform duration-500 group-hover:rotate-180">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>
           </button>
-          <NavLink to="/trocar-senha" className={clsx(iconBtn, 'gap-1.5 text-xs')} aria-label="Alterar minha senha" title="Alterar minha senha"><KeyRound size={16} /><span className="hidden lg:inline">Minha senha</span></NavLink>
-          <button className={clsx(iconBtn, 'group')} onClick={signOut} aria-label="Sair"><LogOut size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" /></button>
+          <NavLink to="/trocar-senha" className={clsx(iconBtn, 'hidden gap-1.5 text-xs lg:inline-flex')} aria-label="Alterar minha senha" title="Alterar minha senha"><KeyRound size={16} /><span className="hidden lg:inline">Minha senha</span></NavLink>
+          <button className={clsx(iconBtn, 'group hidden lg:inline-flex')} onClick={signOut} aria-label="Sair"><LogOut size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" /></button>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1600px] px-3 pb-8 pt-5 sm:px-6 print:max-w-none print:p-0">
+      <main className="mx-auto w-full max-w-[1600px] px-2 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pt-5 print:max-w-none print:p-0">
         {/* O conteúdo vive num painel claro por cima do fundo em degradê */}
-        <div key={pathname} className="min-h-[calc(100vh-8rem)] animate-fade-up rounded-3xl border border-white/30 print:min-h-0 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none bg-[#f7f5f1] p-4 shadow-2xl shadow-black/50 sm:p-8 dark:border-white/10 dark:bg-slate-950/95">
+        <div key={pathname} className="min-h-[calc(100dvh-6rem)] animate-fade-up rounded-2xl sm:rounded-3xl border border-white/30 print:min-h-0 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none bg-[#f7f5f1] p-3 shadow-2xl shadow-black/50 sm:p-8 dark:border-white/10 dark:bg-slate-950/95">
           <Outlet />
         </div>
       </main>

@@ -78,7 +78,7 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
               {ETAPA_STATUS_ORDER.map((s) => <option key={s} value={s}>{ETAPA_STATUS_LABEL[s]}</option>)}</select></label>
         </fieldset>
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Partes da etapa">
+        <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Partes da etapa">
           {tabs.map((t) => {
             const active = tab === t.id
             return (

@@ -42,6 +42,12 @@
   --accent-pink: #e5679a;
 }
 
+/* Faixa que rola para o lado sem mostrar a barra (abas no celular) */
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
 /* ---------- interações de hover ---------- */
 @layer components {
   /* card que levanta e ganha brilho azul */

@@ -76,7 +76,7 @@ function MobileMenu({ open, onClose, isAdmin, novos, children }: { open: boolean
   const extra = isAdmin ? [...MORE, { to: '/admin/integracoes', label: 'Integrações', icon: Plug }] : MORE
   // Portal: o header tem backdrop-blur, que prenderia o position:fixed dentro dele.
   return createPortal(
-    <div className="no-print fixed inset-x-0 bottom-0 top-[var(--header-h)] z-30 animate-fade-in overflow-y-auto bg-[#071235]/95 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+    <div className="no-print fixed inset-x-0 bottom-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-30 animate-fade-in overflow-y-auto bg-[#071235]/95 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <nav className="grid gap-0.5">
         <NavLink to="/" end className={item}>Projetos</NavLink>
         <NavLink to="/cronograma" className={item}>Cronograma</NavLink>
@@ -114,7 +114,7 @@ export function AppLayout() {
       isActive ? 'bg-white/20 text-white shadow-inner shadow-white/10' : 'text-white/70 hover:bg-white/10 hover:text-white')
 
   return (
-    <div className="min-h-screen [--header-h:calc(3.5rem+env(safe-area-inset-top))]">
+    <div className="min-h-screen">
       <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-[#071235]/40 pt-[env(safe-area-inset-top)] text-white backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-1 px-3 sm:gap-2 sm:px-6 lg:h-auto lg:min-h-14 lg:flex-wrap lg:py-2">
           <button className={clsx(iconBtn, 'relative -ml-1 lg:hidden')} onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={menu ? 'Fechar menu' : 'Abrir menu'}>

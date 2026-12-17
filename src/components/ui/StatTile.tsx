@@ -15,8 +15,8 @@ export function StatTile({ icon: Icon, label, value, tone = 'brand', delay = 0 }
   return (
     <div className="card animate-fade-up flex items-center gap-3 p-4" style={{ animationDelay: `${delay}ms` }}>
       <span className={clsx('grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-md', TONES[tone])}><Icon size={18} /></span>
-      <div>
-        <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{label}</p>
+      <div className="min-w-0">
+        <p className="break-words font-mono text-[11px] uppercase tracking-wider text-slate-500">{label}</p>
         <p className="text-2xl font-bold leading-tight tabular-nums">{value}</p>
       </div>
     </div>

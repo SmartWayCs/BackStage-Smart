@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useAllStages } from '@/features/projects/api'
 import { Check, Circle, Users } from 'lucide-react'
@@ -62,6 +62,15 @@ function destino(a: Arraste) {
 }
 
 /** Grade do cronograma: uma linha por pessoa, colunas de dias (ou semanas), blocos por item. */
+/** Tela estreita (celular), acompanhando quando gira o aparelho. */
+const mqCelular = '(max-width: 639px)'
+function useCelular() {
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia(mqCelular); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) },
+    () => window.matchMedia(mqCelular).matches,
+  )
+}
+
 export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, altura, impressao, podeEditarLinha, podeEditarItem, onSelecionar, onSemana, onAbrir, onAlterar, janela }: Props) {
   const etapas = useAllStages().data
   const nomeEtapa = useMemo(() => new Map((etapas ?? []).map((e) => [e.id, e.nome])), [etapas])
@@ -78,7 +87,9 @@ export function Grade({ cols, modo, itens, devs, hoje, nomeProjeto, largura, alt
   const total = cols.length
   const inicio = cols[0]!.ini
   const fim = cols[total - 1]!.fim
-  const colNome = impressao ? 110 : 180
+  const celular = useCelular()
+  // No celular a coluna dos nomes fica estreita para sobrar espaço para os dias.
+  const colNome = impressao ? 110 : celular ? 96 : 180
   // Na tela cada dia tem largura fixa (a grade rola de lado); no PDF as colunas dividem a folha.
   const gridCols = largura ? `${colNome}px repeat(${total}, ${largura}px)` : `${colNome}px repeat(${total}, minmax(0, 1fr))`
   const compacto = altura < 40

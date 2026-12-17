@@ -62,7 +62,7 @@ export function PedidosAlerta() {
           <li key={p.id}>
             <Link to={`/pedidos/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition sm:px-5 hover:bg-white dark:hover:bg-slate-900">
               <span className="font-mono text-xs text-slate-500">#{p.numero}</span>
-              <span className="min-w-0 flex-1 truncate font-medium">{p.titulo}</span>
+              <span className="min-w-0 flex-1 basis-48 truncate font-medium">{p.titulo}</span>
               {p.para_trabalho && <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300"><AlertOctagon size={12} />Parando o trabalho</span>}
               <PriorityBadge value={p.urgencia} />
               <span className="text-xs text-slate-500">

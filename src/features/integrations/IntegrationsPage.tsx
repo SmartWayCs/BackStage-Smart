@@ -135,7 +135,7 @@ export function IntegrationsPage() {
       </div>
       {tokens.error && <p className="text-sm text-red-600">Erro ao carregar. A migration das chaves já foi rodada?</p>}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 break-words lg:grid-cols-2 [&>*]:min-w-0">
         <section className="card space-y-4 p-5">
           <h2 className="font-semibold">Como chamar a API</h2>
           <p className="text-sm text-slate-500">Todas as chamadas são <strong>POST</strong> para o mesmo endereço, com a chave no cabeçalho <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">x-api-key</code> e um JSON com a <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">action</code>.</p>

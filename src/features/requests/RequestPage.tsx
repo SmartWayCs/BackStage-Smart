@@ -145,7 +145,7 @@ export function RequestPage() {
         {upload.isPending && <p className="text-xs text-slate-500">Enviando arquivos…</p>}
       </section>
 
-      <section className="card p-6">
+      <section className="card p-4 sm:p-6">
         <div className="mb-4 flex gap-1" role="tablist">
           {([['conversa', MessageSquare, `Conversa (${comments.length})`], ['historico', History, 'Histórico']] as const).map(([v, Icon, l]) => (
             <button key={v} role="tab" aria-selected={aba === v} onClick={() => setAba(v)}

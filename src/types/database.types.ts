@@ -53,6 +53,7 @@ export interface Database {
         numero: number; tipo: PedidoTipo | null; sistema_id: string | null; sistema_outro: string | null
         para_trabalho: boolean; afetados: PedidoAfetados | null; data_desejada: string | null; passos: string | null
         resolvido_em: string | null; confirmado_em: string | null; stage_id: string | null
+        inicio: string | null; responsavel_id: string | null
       }, 'titulo' | 'urgencia'>
       request_comments: Table<{
         id: string; request_id: string; autor_id: string | null; conteudo: string; created_at: string

@@ -117,6 +117,8 @@ export function RequestPage() {
               ? <span className={clsx('inline-flex items-center gap-1 font-medium', atrasado && 'text-red-600 dark:text-red-400')}><CalendarClock size={13} />{formatDate(p.prazo)}{p.prazo_hora && ` às ${p.prazo_hora.slice(0, 5)}`}{atrasado && ' (vencido)'}</span>
               : 'Ainda não definido'}
           </Dado>
+          {p.inicio && <Dado label="Início">{formatDate(p.inicio)}</Dado>}
+          {p.responsavel_id && <Dado label="Responsável na TI">{nome(p.responsavel_id)}</Dado>}
           {p.project_id && <Dado label={p.stage_id ? 'Etapa' : 'Projeto'}><Link to={p.stage_id ? `/projetos/${p.project_id}?etapa=${p.stage_id}` : `/projetos/${p.project_id}`} className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><FolderKanban size={13} />{p.stage_id ? `Abrir a etapa em ${projects.find((x) => x.id === p.project_id)?.nome ?? 'projeto'}` : 'Abrir o projeto'}</Link></Dado>}
         </dl>
 

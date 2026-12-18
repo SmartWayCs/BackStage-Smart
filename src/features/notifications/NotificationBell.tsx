@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Bell, BellRing, CheckCheck, Volume2, VolumeX, X } from 'lucide-react'
@@ -38,7 +39,20 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
 
   const list = q.data ?? []
   const naoLidas = list.filter((n) => !n.lida_em)
-  const apitando = som && naoLidas.some(ehPedidoNovo)
+
+  // Situação atual dos pedidos novos ainda não lidos: só apita o que segue "Novo",
+  // ou seja, que ninguém da TI pegou. Quando alguém pega, para para todo mundo.
+  const idsPedidosNovos = naoLidas.filter(ehPedidoNovo).map((n) => n.request_id).filter((id): id is string => !!id).sort()
+  const aguardando = useQuery({
+    queryKey: ['requests', 'aguardando-ti', idsPedidosNovos.join(',')],
+    enabled: idsPedidosNovos.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('requests').select('id').in('id', idsPedidosNovos).eq('status', 'novo')
+      if (error) throw error
+      return new Set(data.map((r) => r.id))
+    },
+  })
+  const apitando = som && idsPedidosNovos.some((id) => aguardando.data?.has(id))
 
   function abrir(n: Notificacao) {
     if (!n.lida_em) read.mutate(n.id)
@@ -66,7 +80,7 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
     novas.forEach((n) => avisoNavegador(n, () => abrir(n)))
   }, [q.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Pedido novo não lido: apita agora e a cada 10 s, até abrir o pedido ou marcar como lido.
+  // Pedido novo não lido e ainda em "Novo": apita agora e a cada 10 s, até abrir, marcar como lido ou alguém da TI pegar.
   useEffect(() => {
     if (!apitando) return
     apitar()

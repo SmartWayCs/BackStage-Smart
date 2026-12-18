@@ -9,7 +9,7 @@ import type { Profile } from '@/types/database.types'
 type Nivel = 'nenhum' | 'ver' | 'editar'
 const nivelDe = (pode_editar: boolean): Nivel => (pode_editar ? 'editar' : 'ver')
 
-/** O que a pessoa vê e edita: áreas inteiras e projetos avulsos. */
+/** Projetos avulsos: projetos de uma área liberados para a pessoa sem cargo naquela área. */
 export function AcessosDialog({ user, onClose }: { user: Profile; onClose: () => void }) {
   const areas = useAreas()
   const projetos = useProjects({ todos: true })
@@ -17,25 +17,22 @@ export function AcessosDialog({ user, onClose }: { user: Profile; onClose: () =>
   const salvar = useSalvarAcessos()
   const atuais = useMemo(() => (todos.data ?? []).filter((a) => a.user_id === user.id), [todos.data, user.id])
 
-  const [porArea, setPorArea] = useState<Record<string, Nivel> | null>(null)
   const [avulsos, setAvulsos] = useState<{ project_id: string; nivel: Exclude<Nivel, 'nenhum'> }[] | null>(null)
   const [novoProjeto, setNovoProjeto] = useState('')
 
   // Começa com o que está gravado, assim que os acessos carregam.
-  const areaState = porArea ?? Object.fromEntries(atuais.filter((a) => a.area_id).map((a) => [a.area_id as string, nivelDe(a.pode_editar)]))
   const avulsoState = avulsos ?? atuais.filter((a) => a.project_id).map((a) => ({ project_id: a.project_id as string, nivel: nivelDe(a.pode_editar) as 'ver' | 'editar' }))
 
   const nomeArea = (id: string) => areas.data?.find((a) => a.id === id)?.nome ?? id
   const listaProjetos = projetos.data ?? []
-  const disponiveis = listaProjetos.filter((p) => !avulsoState.some((a) => a.project_id === p.id) && !areaState[p.area_id])
+  const disponiveis = listaProjetos.filter((p) => !avulsoState.some((a) => a.project_id === p.id))
 
   function salvarTudo() {
     const lista: AcessoNovo[] = [
-      ...Object.entries(areaState).filter(([, n]) => n !== 'nenhum').map(([area_id, n]) => ({ area_id, project_id: null, pode_editar: n === 'editar' })),
       ...avulsoState.map((a) => ({ area_id: null, project_id: a.project_id, pode_editar: a.nivel === 'editar' })),
     ]
     salvar.mutate({ userId: user.id, acessos: lista }, {
-      onSuccess: () => { toast(`Acessos de ${user.nome} salvos.`); onClose() },
+      onSuccess: () => { toast(`Projetos avulsos de ${user.nome} salvos.`); onClose() },
       onError: (e) => toast(`Não foi possível salvar: ${(e as Error).message}`),
     })
   }
@@ -49,28 +46,11 @@ export function AcessosDialog({ user, onClose }: { user: Profile; onClose: () =>
   )
 
   return (
-    <Dialog title={`Acessos de ${user.nome}`} onClose={onClose}>
+    <Dialog title={`Projetos avulsos de ${user.nome}`} onClose={onClose}>
       <div className="space-y-5">
-        {(user.role === 'ti' || user.role === 'comercial') && (
-          <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
-            O perfil {user.role === 'ti' ? 'TI já trabalha no app da TI' : 'Comercial já trabalha no app do Comercial'}. Aqui você libera o outro app ou projetos avulsos.
-          </p>
-        )}
-
-        <section className="space-y-2">
-          <h3 className="text-sm font-semibold">Áreas</h3>
-          <p className="text-xs text-slate-500">Libera todos os projetos da área, inclusive os criados depois.</p>
-          {(areas.data ?? []).map((a) => (
-            <div key={a.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700">
-              <span className="text-sm">{a.nome}</span>
-              {nivelSelect(areaState[a.id] ?? 'nenhum', (n) => setPorArea({ ...areaState, [a.id]: n }))}
-            </div>
-          ))}
-        </section>
-
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Projetos avulsos</h3>
-          <p className="text-xs text-slate-500">Para liberar só alguns projetos de uma área, sem a área inteira.</p>
+          <p className="text-xs text-slate-500">Para liberar só alguns projetos, sem dar um cargo na área. Os cargos ficam em Editar.</p>
           {avulsoState.map((a) => {
             const p = listaProjetos.find((x) => x.id === a.project_id)
             return (

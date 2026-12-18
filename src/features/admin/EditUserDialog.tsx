@@ -2,22 +2,24 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@/components/ui/Dialog'
 import { adminUsers, toUsername } from './api'
-import { rolesPara } from './roles'
-import { usePermissions } from '@/hooks/usePermissions'
-import type { Profile, UserRole } from '@/types/database.types'
+import { CargosPicker } from './CargosPicker'
+import { useCargos, type Cargo } from '@/features/acessos/api'
+import type { Profile } from '@/types/database.types'
 
 export function EditUserDialog({ user, isSelf, onClose }: { user: Profile; isSelf: boolean; onClose: () => void }) {
   const qc = useQueryClient()
   const [nome, setNome] = useState(user.nome)
   const [email, setEmail] = useState(user.email)
   const [username, setUsername] = useState(user.username)
-  const [role, setRole] = useState<UserRole>(user.role)
-  const { isAdmin } = usePermissions()
-  const perfis = rolesPara(isAdmin)
+  const todos = useCargos()
+  const atuais: Cargo[] = (todos.data ?? []).filter((c) => c.user_id === user.id).map(({ area_id, nivel }) => ({ area_id, nivel }))
+  const [cargos, setCargos] = useState<Cargo[] | null>(null)
+  const [admin, setAdmin] = useState(user.administrador)
+  const valor = cargos ?? atuais
 
   const save = useMutation({
-    mutationFn: () => adminUsers('update', { id: user.id, nome: nome.trim(), email: email.trim(), username, role }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['profiles'] }); onClose() },
+    mutationFn: () => adminUsers('update', { id: user.id, nome: nome.trim(), email: email.trim(), username, cargos: valor, administrador: admin }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['profiles'] }); qc.invalidateQueries({ queryKey: ['cargos'] }); onClose() },
   })
 
   function submit(e: FormEvent) { e.preventDefault(); save.mutate() }
@@ -35,9 +37,7 @@ export function EditUserDialog({ user, isSelf, onClose }: { user: Profile; isSel
         <label className={label}><span>Usuário * (minúsculas, números, . _ -)</span>
           <input className="input font-mono" required minLength={3} maxLength={30} pattern="[a-z0-9._\-]{3,30}" autoComplete="off" value={username}
             onChange={(e) => setUsername(toUsername(e.target.value))} /></label>
-        <label className={label}><span>Perfil</span>
-          <select className="input" value={role} disabled={isSelf} onChange={(e) => setRole(e.target.value as UserRole)}>
-            {perfis.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
+        <CargosPicker value={valor} onChange={setCargos} admin={admin} onAdmin={setAdmin} travarAdmin={isSelf && user.administrador} />
         {isSelf && <p className="text-xs text-slate-500">Você não pode alterar o seu próprio perfil de acesso.</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>

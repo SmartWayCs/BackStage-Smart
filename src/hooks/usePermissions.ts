@@ -1,35 +1,36 @@
 import { useAuth } from '@/features/auth/AuthProvider'
-import { useMeusAcessos, usePodeEditarProjeto } from '@/features/acessos/api'
+import { useMeusCargos, usePodeEditarProjeto } from '@/features/acessos/api'
 import { useAppAtual } from '@/features/acessos/app-atual'
 
 /**
- * Dois apps, TI e Comercial. Quem edita um app: a TI no app da TI, o Comercial no do Comercial,
- * e quem recebeu "Ver e editar" na área em Acessos. Passe o projeto para saber se a pessoa
- * edita aquele projeto (inclui projetos avulsos). `isAdmin` é a TI: pedidos, integrações.
+ * Cargos: TI, Supervisor TI, Comercial, Supervisor Comercial (área + nível). O cargo "membro" edita
+ * o app da área; o supervisor só vê. Administrador é à parte (usuários, integrações, projetos avulsos).
+ * Passe o projeto para saber se a pessoa edita aquele projeto (inclui projetos avulsos).
  */
 export function usePermissions(projectId?: string) {
   const { profile } = useAuth()
   const role = profile?.role
-  const isTi = role === 'ti'
-  const meus = useMeusAcessos()
+  const cargos = useMeusCargos()
   const podeEditar = usePodeEditarProjeto(projectId)
   const app = useAppAtual()
-  const areasEditaveis = [
-    ...(isTi ? ['ti'] : []),
-    ...(role === 'comercial' ? ['comercial'] : []),
-    ...(meus.data ?? []).filter((a) => a.pode_editar && a.area_id).map((a) => a.area_id as string),
-  ]
+  const areasEditaveis = cargos.filter((c) => c.nivel === 'membro').map((c) => c.area_id)
   const editaApp = areasEditaveis.includes(app)
+  const isAdmin = profile?.administrador === true
+  const supervisorComercial = cargos.some((c) => c.area_id === 'comercial' && c.nivel === 'supervisor')
   return {
     role,
     app,
+    cargos,
     /** Com projeto: edita aquele projeto. Sem projeto: edita o app atual (cronograma, quadro). */
     canEdit: projectId ? podeEditar.data === true : editaApp,
-    isAdmin: isTi,
-    /** Áreas em que a pessoa cria e edita projetos. */
+    /** Equipe da TI: analisa e decide os pedidos. */
+    ehTi: areasEditaveis.includes('ti'),
+    /** Administrador: todos os usuários, cargos, integrações e projetos avulsos. */
+    isAdmin,
     areasEditaveis,
     canCreateProject: editaApp,
-    /** TI gerencia todos os usuários; a supervisão, os do Comercial. */
-    gerenciaUsuarios: isTi || role === 'supervisao',
+    supervisorComercial,
+    /** Administrador gerencia todos os usuários; o Supervisor Comercial, os do Comercial. */
+    gerenciaUsuarios: isAdmin || supervisorComercial,
   }
 }

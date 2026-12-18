@@ -4,13 +4,11 @@ import { Dialog } from '@/components/ui/Dialog'
 import { adminUsers, generatePassword, toUsername } from './api'
 import { CredentialsDialog } from './CredentialsDialog'
 import { PasswordInput } from './PasswordInput'
-import { rolesPara } from './roles'
+import { CargosPicker } from './CargosPicker'
 import { usePermissions } from '@/hooks/usePermissions'
-import { supabase } from '@/lib/supabase'
-import { APP_LABEL, type App } from '@/features/acessos/app-atual'
-import type { UserRole } from '@/types/database.types'
+import type { Cargo } from '@/features/acessos/api'
 
-interface Input { nome: string; username: string; email: string; senha: string; role: UserRole }
+interface Input { nome: string; username: string; email: string; senha: string; cargos: Cargo[]; administrador: boolean }
 
 export function NewUserDialog({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient()
@@ -20,27 +18,19 @@ export function NewUserDialog({ onClose }: { onClose: () => void }) {
   const [usernameTouched, setUsernameTouched] = useState(false)
   const [senha, setSenha] = useState(generatePassword)
   const { isAdmin } = usePermissions()
-  const perfis = rolesPara(isAdmin)
-  const [role, setRole] = useState<UserRole>(isAdmin ? 'supervisao' : 'comercial')
-  // Supervisão: quais apps a pessoa vê (só ver). Dá para ajustar depois em Acessos.
-  const [apps, setApps] = useState<App[]>(['ti'])
+  // O Supervisor Comercial só cria gente do Comercial: já começa marcado.
+  const [cargos, setCargos] = useState<Cargo[]>(isAdmin ? [] : [{ area_id: 'comercial', nivel: 'membro' }])
+  const [admin, setAdmin] = useState(false)
   const [created, setCreated] = useState<Input | null>(null)
 
   const create = useMutation({
-    mutationFn: async (input: Input) => {
-      const { id } = await adminUsers('create', { ...input })
-      if (input.role === 'supervisao' && apps.length) {
-        const { error } = await supabase.from('acessos').insert(apps.map((area_id) => ({ user_id: id, area_id, pode_editar: false })))
-        if (error) throw new Error(`Usuário criado, mas os acessos não foram salvos: ${error.message}`)
-      }
-      return id
-    },
-    onSuccess: (_d, input) => { setCreated(input); qc.invalidateQueries({ queryKey: ['profiles'] }); qc.invalidateQueries({ queryKey: ['acessos'] }) },
+    mutationFn: (input: Input) => adminUsers('create', { ...input }),
+    onSuccess: (_d, input) => { setCreated(input); qc.invalidateQueries({ queryKey: ['profiles'] }); qc.invalidateQueries({ queryKey: ['cargos'] }) },
   })
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    create.mutate({ nome: nome.trim(), username, email: email.trim(), senha, role })
+    create.mutate({ nome: nome.trim(), username, email: email.trim(), senha, cargos, administrador: admin })
   }
 
   if (created) {
@@ -65,26 +55,11 @@ export function NewUserDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => { setUsernameTouched(true); setUsername(toUsername(e.target.value)) }} /></label>
         <label className={label}><span>Senha provisória * (mínimo 8 caracteres)</span>
           <PasswordInput value={senha} onChange={setSenha} /></label>
-        <label className={label}><span>Perfil</span>
-          <select className="input" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-            {perfis.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
-        {role === 'supervisao' && (
-          <fieldset className="space-y-1 text-sm"><legend>Apps que essa pessoa vê</legend>
-            <div className="flex gap-4">
-              {(['ti', 'comercial'] as App[]).map((a) => (
-                <label key={a} className="flex items-center gap-2">
-                  <input type="checkbox" checked={apps.includes(a)} onChange={(e) => setApps(e.target.checked ? [...apps, a] : apps.filter((x) => x !== a))} />
-                  {APP_LABEL[a]}
-                </label>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500">Só para ver. Para editar ou liberar projetos avulsos, use Acessos depois.</p>
-          </fieldset>
-        )}
+        <CargosPicker value={cargos} onChange={setCargos} admin={admin} onAdmin={setAdmin} />
         <p className="text-xs text-slate-500">No primeiro acesso a pessoa será obrigada a trocar essa senha.</p>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn-primary" disabled={create.isPending || !nome.trim() || !email.trim() || username.length < 3 || senha.length < 8}>
+          <button className="btn-primary" disabled={create.isPending || !cargos.length || !nome.trim() || !email.trim() || username.length < 3 || senha.length < 8}>
             {create.isPending ? 'Criando…' : 'Criar usuário'}</button>
         </div>
       </form>

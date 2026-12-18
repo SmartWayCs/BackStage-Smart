@@ -53,7 +53,7 @@ function Content({ text, users }: { text: string; users: Profile[] }) {
 
 export function Comments({ projectId }: { projectId: string }) {
   const { profile } = useAuth()
-  const { canEdit, isAdmin } = usePermissions(projectId)
+  const { canEdit, ehTi } = usePermissions(projectId)
   const profilesQ = useProfiles()
   const profileMap = useProfileMap()
   const { data, isLoading } = useComments(projectId)
@@ -83,7 +83,7 @@ export function Comments({ projectId }: { projectId: string }) {
                 <p className="flex items-center gap-2">
                   <strong>{author?.nome ?? (c.autor_id ? 'Usuário' : 'Usuário removido')}</strong>
                   <span className="text-xs text-slate-500">{timeAgo(c.created_at)}</span>
-                  {canEdit && (isAdmin || c.autor_id === profile?.id) && (
+                  {canEdit && (ehTi || c.autor_id === profile?.id) && (
                     <button className="ml-auto text-slate-400 hover:text-red-600" aria-label="Excluir comentário" onClick={() => remove.mutate(c.id)}><Trash2 size={13} /></button>
                   )}
                 </p>

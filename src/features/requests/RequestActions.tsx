@@ -151,7 +151,7 @@ type Aberto = { kind: 'stage' } | { kind: 'edit' } | { kind: 'decide'; d: 'aprov
  */
 export function RequestActions({ pedido: p, onDeleted }: { pedido: PedidoRow; onDeleted?: () => void }) {
   const { profile } = useAuth()
-  const { isAdmin: canEdit } = usePermissions()
+  const { ehTi: canEdit } = usePermissions()
   const navigate = useNavigate()
   const { update, remove, toProject } = useRequestMutations(profile?.id)
   const [open, setOpen] = useState<Aberto>(null)

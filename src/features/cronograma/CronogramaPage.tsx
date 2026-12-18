@@ -6,6 +6,7 @@ import clsx from 'clsx'
 import { formatHours, todayISO } from '@/lib/utils'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { usePermissions } from '@/hooks/usePermissions'
+import { useCargos } from '@/features/acessos/api'
 import { useProfiles, useProjects } from '@/features/projects/api'
 import { useCronograma, useCronogramaMutations } from './api'
 import { ItemDialog } from './ItemDialog'
@@ -35,6 +36,7 @@ type Zoom = keyof typeof ZOOM
 export function CronogramaPage() {
   const { profile } = useAuth()
   const { canEdit, app } = usePermissions()
+  const todosCargos = useCargos()
   const profiles = useProfiles()
   const projects = useProjects()
   const [params, setParams] = useSearchParams()
@@ -98,7 +100,10 @@ export function CronogramaPage() {
 
   const cols = useMemo(() => colunasDeDias(inicio, range.semanas), [inicio, range.semanas])
   // Linhas do cronograma: a equipe do app atual.
-  const devs = useMemo(() => (profiles.data ?? []).filter((p) => app === 'ti' ? p.role === 'ti' || p.role === 'admin' : p.role === 'comercial'), [profiles.data, app])
+  const devs = useMemo(() => {
+    const equipe = new Set((todosCargos.data ?? []).filter((c) => c.area_id === app && c.nivel === 'membro').map((c) => c.user_id))
+    return (profiles.data ?? []).filter((p) => equipe.has(p.id))
+  }, [profiles.data, todosCargos.data, app])
   const linhas = devs.filter((d) => !pessoa || d.id === pessoa)
   const nomeProjeto = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.nome])), [projects.data])
   // Cor de cada projeto pela ordem de criação: cores bem diferentes e estáveis.

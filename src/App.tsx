@@ -49,9 +49,7 @@ export default function App() {
                 <Route path="relatorio" element={<ReportPage />} />
                 <Route path="projetos/:id" element={<ProjectPage />} />
                 <Route path="dashboard" element={<Suspense fallback={<p className="text-sm text-slate-500">Carregando…</p>}><DashboardPage /></Suspense>} />
-                <Route element={<RequireRole roles={['ti', 'supervisao']} />}>
-                  <Route path="admin/usuarios" element={<UsersPage />} />
-                </Route>
+                <Route path="admin/usuarios" element={<UsersPage />} />
                 <Route element={<RequireRole roles={['ti']} />}>
                   <Route path="admin/integracoes" element={<IntegrationsPage />} />
                 </Route>

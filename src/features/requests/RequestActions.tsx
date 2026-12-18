@@ -7,7 +7,7 @@ import { toast } from '@/lib/toast'
 import { nowHM, todayISO } from '@/lib/utils'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { useProjects } from '@/features/projects/api'
+import { useProfiles, useProjects } from '@/features/projects/api'
 import { FileDrop } from './FileDrop'
 import { RequestDialog } from './RequestDialog'
 import { useRequestMutations } from './api'
@@ -15,19 +15,28 @@ import type { PedidoRow, PedidoStatus } from '@/types/database.types'
 
 const erro = (e: unknown) => toast((e as Error).message)
 
-/** Aprovar com prazo, rever o prazo ou recusar, com uma resposta para quem pediu. */
+/** Aprovar com início, prazo e responsável, rever essas datas ou recusar, com uma resposta para quem pediu. */
 function DecisionDialog({ pedido, decisao, onClose }: { pedido: PedidoRow; decisao: 'aprovado' | 'recusado'; onClose: () => void }) {
   const { profile } = useAuth()
   const { update } = useRequestMutations(profile?.id)
+  const equipe = (useProfiles().data ?? []).filter((u) => u.role === 'ti')
   const [resposta, setResposta] = useState(pedido.resposta ?? '')
+  const [inicio, setInicio] = useState(pedido.inicio ?? todayISO())
   const [prazo, setPrazo] = useState(pedido.prazo ?? pedido.data_desejada ?? '')
   const [hora, setHora] = useState(pedido.prazo_hora?.slice(0, 5) ?? '')
+  const [responsavel, setResponsavel] = useState(pedido.responsavel_id ?? profile?.id ?? '')
   const recusar = decisao === 'recusado'
   const aprovado = pedido.status === 'aprovado'
+  const datasInvertidas = !recusar && !!inicio && !!prazo && inicio > prazo
   function submit(e: FormEvent) {
     e.preventDefault()
-    update.mutate({ id: pedido.id, patch: { status: decisao, resposta: resposta.trim() || null, prazo: recusar ? null : prazo, prazo_hora: recusar ? null : hora || null } },
-      { onSuccess: onClose, onError: erro })
+    if (datasInvertidas) return
+    update.mutate({
+      id: pedido.id,
+      patch: recusar
+        ? { status: decisao, resposta: resposta.trim() || null, prazo: null, prazo_hora: null, inicio: null, responsavel_id: null }
+        : { status: decisao, resposta: resposta.trim() || null, prazo, prazo_hora: hora || null, inicio: inicio || null, responsavel_id: responsavel || null },
+    }, { onSuccess: onClose, onError: erro })
   }
   return (
     <Dialog title={recusar ? 'Recusar pedido' : aprovado ? 'Prazo do pedido' : 'Aprovar pedido'} onClose={onClose}>
@@ -35,10 +44,19 @@ function DecisionDialog({ pedido, decisao, onClose }: { pedido: PedidoRow; decis
         <p className="text-sm"><strong>#{pedido.numero} · {pedido.titulo}</strong></p>
         {!recusar && (
           <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1 text-sm"><span>Quando vamos começar *</span>
+              <input className="input" type="date" required value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
             <label className="block space-y-1 text-sm"><span>Prazo para resolver *</span>
               <input className="input" type="date" required autoFocus min={todayISO()} value={prazo} onChange={(e) => setPrazo(e.target.value)} /></label>
             <label className="block space-y-1 text-sm"><span>Horário (opcional)</span>
               <input className="input" type="time" min={prazo === todayISO() ? nowHM() : undefined} value={hora} onChange={(e) => setHora(e.target.value)} /></label>
+            <label className="block space-y-1 text-sm"><span>Responsável *</span>
+              <select className="input" required value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
+                <option value="" disabled>Quem vai fazer</option>
+                {equipe.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+              </select></label>
+            {datasInvertidas && <p className="text-xs text-red-600 sm:col-span-2">O início não pode ser depois do prazo.</p>}
+            <p className="text-xs text-slate-500 sm:col-span-2">Quando o pedido virar etapa, ela já entra no Cronograma com essas datas e esse responsável.</p>
           </div>
         )}
         <label className="block space-y-1 text-sm"><span>{recusar ? 'Motivo da recusa *' : 'Resposta para quem pediu (opcional)'}</span>
@@ -46,7 +64,7 @@ function DecisionDialog({ pedido, decisao, onClose }: { pedido: PedidoRow; decis
             placeholder={recusar ? 'Explique por que não será feito agora.' : 'Ex.: Entra no próximo trimestre.'} /></label>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
-          <button className={clsx('btn', recusar ? 'bg-red-600 text-white hover:bg-red-700' : 'btn-primary')} disabled={update.isPending || (recusar ? !resposta.trim() : !prazo)}>
+          <button className={clsx('btn', recusar ? 'bg-red-600 text-white hover:bg-red-700' : 'btn-primary')} disabled={update.isPending || (recusar ? !resposta.trim() : !prazo || !inicio || !responsavel || datasInvertidas)}>
             {recusar ? 'Recusar pedido' : aprovado ? 'Salvar' : 'Aprovar pedido'}</button>
         </div>
       </form>
@@ -114,7 +132,7 @@ function StageDialog({ pedido, onClose }: { pedido: PedidoRow; onClose: () => vo
             <option value="" disabled>Selecione o projeto</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
           </select></label>
-        <p className="text-xs text-slate-500">A etapa entra em Planejamento, com o nome, os detalhes e o prazo do pedido. O pedido fica como “Foi para projeto” e aponta para a etapa.</p>
+        <p className="text-xs text-slate-500">A etapa entra em Planejamento, com o nome, os detalhes, o início, o prazo e o responsável do pedido, e aparece no Cronograma. O pedido fica como “Foi para projeto” e aponta para a etapa.</p>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
           <button className="btn-primary" disabled={toStage.isPending || !projectId}>{toStage.isPending ? 'Criando…' : 'Criar etapa'}</button>

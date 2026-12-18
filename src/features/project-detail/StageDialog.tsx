@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { AnimatedBar } from '@/components/ui/AnimatedBar'
 import { Dialog } from '@/components/ui/Dialog'
 import { ETAPA_STATUS_LABEL, ETAPA_STATUS_ORDER, RISCO_LABEL, RISCO_ORDER } from '@/lib/constants'
+import { toast } from '@/lib/toast'
 import { formatHours, parseHours } from '@/lib/utils'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -44,18 +45,25 @@ export function StageDialog({ stage, projectId, onClose }: { stage: Stage; proje
   const hPrev = parseHours(prev)
   const hReal = parseHours(real)
 
-  function submit(e: FormEvent) {
+  // Primeiro a etapa (datas), depois os responsáveis: em paralelo as duas gravações disputavam
+  // a sincronização com o Cronograma e um erro nos responsáveis sumia sem aviso.
+  async function submit(e: FormEvent) {
     e.preventDefault()
     const changed = resp.length !== currentOwners.length || resp.some((id) => !currentOwners.includes(id))
-    if (changed) setMembers.mutate({ stageId: stage.id, prev: currentOwners, next: resp })
-    update.mutate({
-      id: stage.id,
-      patch: {
-        nome: nome.trim(), status, descricao: descricao.trim() || null, notas: notas.trim() || null,
-        horas_previstas: hPrev, horas_realizadas: hReal, data_inicio: inicio || null, prazo: prazo || null,
-        bloqueada, bloqueio_motivo: bloqueada ? motivo.trim() || null : null, risco: risco || null,
-      },
-    }, { onSuccess: onClose })
+    try {
+      await update.mutateAsync({
+        id: stage.id,
+        patch: {
+          nome: nome.trim(), status, descricao: descricao.trim() || null, notas: notas.trim() || null,
+          horas_previstas: hPrev, horas_realizadas: hReal, data_inicio: inicio || null, prazo: prazo || null,
+          bloqueada, bloqueio_motivo: bloqueada ? motivo.trim() || null : null, risco: risco || null,
+        },
+      })
+      if (changed) await setMembers.mutateAsync({ stageId: stage.id, prev: currentOwners, next: resp })
+      onClose()
+    } catch (err) {
+      toast(`Não foi possível salvar a etapa: ${(err as Error).message}`)
+    }
   }
 
   const tabs: { id: Tab; label: string; icon: LucideIcon; badge?: React.ReactNode }[] = [

@@ -28,7 +28,7 @@ export function EditProjectDialog({ project, onClose }: { project: ProjectRow; o
   const [responsaveis, setResponsaveis] = useState<string[]>(project.responsaveis_ids)
   // Trocar a área só para uma área em que a pessoa também cria projetos.
   const { areasEditaveis } = usePermissions()
-  const areas = (useAreas().data ?? []).filter((a) => !areasEditaveis || areasEditaveis.includes(a.id) || a.id === project.area_id)
+  const areas = (useAreas().data ?? []).filter((a) => areasEditaveis.includes(a.id) || a.id === project.area_id)
   const [area, setArea] = useState(project.area_id)
 
   function submit(e: FormEvent) {

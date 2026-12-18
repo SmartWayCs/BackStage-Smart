@@ -12,7 +12,7 @@ const nivelDe = (pode_editar: boolean): Nivel => (pode_editar ? 'editar' : 'ver'
 /** O que a pessoa vê e edita: áreas inteiras e projetos avulsos. */
 export function AcessosDialog({ user, onClose }: { user: Profile; onClose: () => void }) {
   const areas = useAreas()
-  const projetos = useProjects()
+  const projetos = useProjects({ todos: true })
   const todos = useTodosAcessos()
   const salvar = useSalvarAcessos()
   const atuais = useMemo(() => (todos.data ?? []).filter((a) => a.user_id === user.id), [todos.data, user.id])
@@ -51,9 +51,9 @@ export function AcessosDialog({ user, onClose }: { user: Profile; onClose: () =>
   return (
     <Dialog title={`Acessos de ${user.nome}`} onClose={onClose}>
       <div className="space-y-5">
-        {user.role === 'ti' && (
+        {(user.role === 'ti' || user.role === 'comercial') && (
           <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
-            Perfil TI vê e edita tudo. Os acessos abaixo só valem se o perfil mudar.
+            O perfil {user.role === 'ti' ? 'TI já trabalha no app da TI' : 'Comercial já trabalha no app do Comercial'}. Aqui você libera o outro app ou projetos avulsos.
           </p>
         )}
 

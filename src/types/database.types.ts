@@ -1,7 +1,7 @@
 // Tipos alinhados ao schema das migrations 0001-0002.
 // Depois de criar o projeto Supabase, regenere com: npm run gen:types
 
-export type UserRole = 'ti' | 'supervisao' | 'admin'
+export type UserRole = 'ti' | 'supervisao' | 'comercial' | 'admin'
 export type EtapaStatus = 'ideia' | 'planejamento' | 'a_fazer' | 'em_andamento' | 'em_pausa' | 'concluido'
 export type PedidoStatus = 'novo' | 'em_analise' | 'aguardando_info' | 'aprovado' | 'recusado' | 'convertido' | 'resolvido' | 'cancelado'
 export type PedidoTipo = 'erro' | 'melhoria' | 'funcionalidade' | 'acesso' | 'duvida' | 'equipamento'
@@ -94,7 +94,7 @@ export interface Database {
       cronograma_itens: Table<{
         id: string; user_id: string; titulo: string; descricao: string | null
         project_id: string | null; stage_id: string | null; data_inicio: string; data_fim: string
-        horas_previstas: number | null; situacao: CronogramaSituacao; criado_por: string | null; outros: string[]
+        horas_previstas: number | null; situacao: CronogramaSituacao; criado_por: string | null; outros: string[]; area_id: string
         created_at: string; updated_at: string
       }, 'user_id' | 'titulo' | 'data_inicio' | 'data_fim'>
       activity_log: Table<{

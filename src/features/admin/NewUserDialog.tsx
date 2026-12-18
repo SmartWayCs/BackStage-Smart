@@ -4,7 +4,10 @@ import { Dialog } from '@/components/ui/Dialog'
 import { adminUsers, generatePassword, toUsername } from './api'
 import { CredentialsDialog } from './CredentialsDialog'
 import { PasswordInput } from './PasswordInput'
-import { ROLES } from './roles'
+import { rolesPara } from './roles'
+import { usePermissions } from '@/hooks/usePermissions'
+import { supabase } from '@/lib/supabase'
+import { APP_LABEL, type App } from '@/features/acessos/app-atual'
 import type { UserRole } from '@/types/database.types'
 
 interface Input { nome: string; username: string; email: string; senha: string; role: UserRole }
@@ -16,12 +19,23 @@ export function NewUserDialog({ onClose }: { onClose: () => void }) {
   const [username, setUsername] = useState('')
   const [usernameTouched, setUsernameTouched] = useState(false)
   const [senha, setSenha] = useState(generatePassword)
-  const [role, setRole] = useState<UserRole>('supervisao')
+  const { isAdmin } = usePermissions()
+  const perfis = rolesPara(isAdmin)
+  const [role, setRole] = useState<UserRole>(isAdmin ? 'supervisao' : 'comercial')
+  // Supervisão: quais apps a pessoa vê (só ver). Dá para ajustar depois em Acessos.
+  const [apps, setApps] = useState<App[]>(['ti'])
   const [created, setCreated] = useState<Input | null>(null)
 
   const create = useMutation({
-    mutationFn: (input: Input) => adminUsers('create', { ...input }),
-    onSuccess: (_d, input) => { setCreated(input); qc.invalidateQueries({ queryKey: ['profiles'] }) },
+    mutationFn: async (input: Input) => {
+      const { id } = await adminUsers('create', { ...input })
+      if (input.role === 'supervisao' && apps.length) {
+        const { error } = await supabase.from('acessos').insert(apps.map((area_id) => ({ user_id: id, area_id, pode_editar: false })))
+        if (error) throw new Error(`Usuário criado, mas os acessos não foram salvos: ${error.message}`)
+      }
+      return id
+    },
+    onSuccess: (_d, input) => { setCreated(input); qc.invalidateQueries({ queryKey: ['profiles'] }); qc.invalidateQueries({ queryKey: ['acessos'] }) },
   })
 
   function submit(e: FormEvent) {
@@ -53,7 +67,20 @@ export function NewUserDialog({ onClose }: { onClose: () => void }) {
           <PasswordInput value={senha} onChange={setSenha} /></label>
         <label className={label}><span>Perfil</span>
           <select className="input" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-            {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
+            {perfis.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
+        {role === 'supervisao' && (
+          <fieldset className="space-y-1 text-sm"><legend>Apps que essa pessoa vê</legend>
+            <div className="flex gap-4">
+              {(['ti', 'comercial'] as App[]).map((a) => (
+                <label key={a} className="flex items-center gap-2">
+                  <input type="checkbox" checked={apps.includes(a)} onChange={(e) => setApps(e.target.checked ? [...apps, a] : apps.filter((x) => x !== a))} />
+                  {APP_LABEL[a]}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-slate-500">Só para ver. Para editar ou liberar projetos avulsos, use Acessos depois.</p>
+          </fieldset>
+        )}
         <p className="text-xs text-slate-500">No primeiro acesso a pessoa será obrigada a trocar essa senha.</p>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>

@@ -22,10 +22,11 @@ export function ProjectForm({ onSubmit, busy, onCancel }: {
   const [inicio, setInicio] = useState('')
   const [prazo, setPrazo] = useState('')
   const [tags, setTags] = useState('')
-  const { areasEditaveis } = usePermissions()
-  const areas = (useAreas().data ?? []).filter((a) => !areasEditaveis || areasEditaveis.includes(a.id))
+  // O projeto nasce no app atual; quem edita mais de um app pode escolher outro.
+  const { areasEditaveis, app } = usePermissions()
+  const areas = (useAreas().data ?? []).filter((a) => areasEditaveis.includes(a.id))
   const [area, setArea] = useState('')
-  const areaId = area || areas[0]?.id || ''
+  const areaId = area || app
 
   function submit(e: FormEvent) {
     e.preventDefault()

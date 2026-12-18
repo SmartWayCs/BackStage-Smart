@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@/components/ui/Dialog'
 import { adminUsers, toUsername } from './api'
-import { ROLES } from './roles'
+import { rolesPara } from './roles'
+import { usePermissions } from '@/hooks/usePermissions'
 import type { Profile, UserRole } from '@/types/database.types'
 
 export function EditUserDialog({ user, isSelf, onClose }: { user: Profile; isSelf: boolean; onClose: () => void }) {
@@ -11,6 +12,8 @@ export function EditUserDialog({ user, isSelf, onClose }: { user: Profile; isSel
   const [email, setEmail] = useState(user.email)
   const [username, setUsername] = useState(user.username)
   const [role, setRole] = useState<UserRole>(user.role)
+  const { isAdmin } = usePermissions()
+  const perfis = rolesPara(isAdmin)
 
   const save = useMutation({
     mutationFn: () => adminUsers('update', { id: user.id, nome: nome.trim(), email: email.trim(), username, role }),
@@ -34,7 +37,7 @@ export function EditUserDialog({ user, isSelf, onClose }: { user: Profile; isSel
             onChange={(e) => setUsername(toUsername(e.target.value))} /></label>
         <label className={label}><span>Perfil</span>
           <select className="input" value={role} disabled={isSelf} onChange={(e) => setRole(e.target.value as UserRole)}>
-            {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
+            {perfis.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
         {isSelf && <p className="text-xs text-slate-500">Você não pode alterar o seu próprio perfil de acesso.</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>

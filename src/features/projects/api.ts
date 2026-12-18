@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { ETAPA_STATUS_LABEL, ETAPA_STATUS_ORDER } from '@/lib/constants'
 import type { Database, EtapaStatus, ProjectRow } from '@/types/database.types'
+import { useAppAtual } from '@/features/acessos/app-atual'
 
 type ProjectInsert = Database['public']['Tables']['projects']['Insert']
 type ProjectUpdate = Database['public']['Tables']['projects']['Update']
@@ -18,7 +19,10 @@ export function useProfiles() {
   })
 }
 
-export function useProjects() {
+/** Projetos do app atual (TI ou Comercial). `todos` traz os de todos os apps que a pessoa vê. */
+export function useProjects({ todos = false }: { todos?: boolean } = {}) {
+  const app = useAppAtual()
+  const filtrar = useMemo(() => (rows: ProjectRow[]) => (todos ? rows : rows.filter((p) => p.area_id === app)), [todos, app])
   return useQuery({
     queryKey: ['projects'],
     queryFn: async () => {
@@ -26,11 +30,16 @@ export function useProjects() {
       if (error) throw error
       return data
     },
+    select: filtrar,
   })
 }
 
 /** Todas as etapas de todos os projetos, só com os campos leves usados em resumos e no dashboard. */
 export function useAllStages() {
+  const projetos = useProjects()
+  const ids = useMemo(() => new Set((projetos.data ?? []).map((p) => p.id)), [projetos.data])
+  type Row = Database['public']['Tables']['project_stages']['Row']
+  const filtrar = useMemo(() => (rows: Row[]) => rows.filter((e) => ids.has(e.project_id)), [ids])
   return useQuery({
     queryKey: ['stages', 'all'],
     queryFn: async () => {
@@ -38,6 +47,7 @@ export function useAllStages() {
       if (error) throw error
       return data
     },
+    select: filtrar,
   })
 }
 

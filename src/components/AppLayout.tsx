@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CalendarDays, CalendarRange, ChevronDown, FileText, KeyRound, LogOut, Menu, Moon, Plug, Sun, Tv, X, type LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { usePermissions } from '@/hooks/usePermissions'
+import { APP_LABEL, escolherApp, useAppAtual, useMeusApps, type App } from '@/features/acessos/app-atual'
 import { useTheme } from '@/hooks/useTheme'
 import { useRealtimeSync } from '@/features/realtime/useRealtimeSync'
 import { useRequests } from '@/features/requests/api'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 
-const ROLE_LABEL = { ti: 'TI', supervisao: 'Supervisão', admin: 'Admin' } as const
+const ROLE_LABEL = { ti: 'TI', supervisao: 'Supervisão', comercial: 'Comercial', admin: 'Admin' } as const
 
 // Botões da barra superior: texto claro sobre o vidro escuro
 const iconBtn = 'inline-flex items-center justify-center rounded-md px-2.5 py-2 text-white/80 transition duration-200 hover:bg-white/15 hover:text-white active:scale-95'
@@ -59,7 +60,7 @@ function MoreMenu({ isAdmin }: { isAdmin: boolean }) {
 }
 
 /** Menu do celular: abre por baixo da barra com todas as telas, inclusive as do "Mais". */
-function MobileMenu({ open, onClose, isAdmin, novos, children }: { open: boolean; onClose: () => void; isAdmin: boolean; novos: number; children: ReactNode }) {
+function MobileMenu({ open, onClose, isAdmin, gerencia, appTi, novos, children }: { open: boolean; onClose: () => void; isAdmin: boolean; gerencia: boolean; appTi: boolean; novos: number; children: ReactNode }) {
   const { pathname } = useLocation()
   useEffect(() => { onClose() }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -81,11 +82,11 @@ function MobileMenu({ open, onClose, isAdmin, novos, children }: { open: boolean
         <NavLink to="/" end className={item}>Projetos</NavLink>
         <NavLink to="/cronograma" className={item}>Cronograma</NavLink>
         <NavLink to="/quadro" className={item}>Quadro</NavLink>
-        <NavLink to="/pedidos" className={item}>Pedidos{novos > 0 && <span className="rounded-full bg-accent px-1.5 text-xs font-bold text-navy-950">{novos}</span>}</NavLink>
+        <NavLink to="/pedidos" className={item}>{appTi ? 'Pedidos' : 'Pedidos à TI'}{novos > 0 && <span className="rounded-full bg-accent px-1.5 text-xs font-bold text-navy-950">{novos}</span>}</NavLink>
         <NavLink to="/minhas-etapas" className={item}>Minhas etapas</NavLink>
         <NavLink to="/dashboard" className={item}>Dashboard</NavLink>
-        <NavLink to="/novidades" className={item}>Novidades</NavLink>
-        {isAdmin && <NavLink to="/admin/usuarios" className={item}>Usuários</NavLink>}
+        {appTi && <NavLink to="/novidades" className={item}>Novidades</NavLink>}
+        {gerencia && <NavLink to="/admin/usuarios" className={item}>Usuários</NavLink>}
         <div className="my-2 border-t border-white/10" />
         {extra.map((m) => <NavLink key={m.to} to={m.to} className={item}><m.icon size={17} />{m.label}</NavLink>)}
       </nav>
@@ -97,9 +98,15 @@ function MobileMenu({ open, onClose, isAdmin, novos, children }: { open: boolean
 
 export function AppLayout() {
   const { profile, signOut } = useAuth()
-  const { isAdmin, canEdit } = usePermissions()
+  const { isAdmin, gerenciaUsuarios } = usePermissions()
+  const app = useAppAtual()
+  const { apps } = useMeusApps()
+  const appTi = app === 'ti'
+  const navigate = useNavigate()
+  const trocarApp = (a: App) => { escolherApp(a); navigate('/') }
   const requests = useRequests()
   // TI: pedidos novos. Quem pediu: pedidos seus esperando resposta ou confirmação.
+  const canEdit = isAdmin
   const novos = (requests.data ?? []).filter((r) => canEdit
     ? r.status === 'novo'
     : r.solicitante_id === profile?.id && (r.status === 'aguardando_info' || (r.status === 'resolvido' && !r.confirmado_em))).length
@@ -124,22 +131,33 @@ export function AppLayout() {
           <NavLink to="/" className="group mr-auto flex min-w-0 items-center gap-2 font-semibold tracking-tight lg:mr-3">
             <img src="/logo.png" alt="" width={34} height={34} className="size-8 shrink-0 drop-shadow transition-transform duration-500 group-hover:rotate-[360deg] group-hover:scale-110 lg:size-[34px]" /><span className="truncate">BackStage Smart</span>
           </NavLink>
+          {apps.length > 1 && (
+            <div className="mr-2 flex rounded-lg bg-white/10 p-0.5" role="group" aria-label="App">
+              {apps.map((a) => (
+                <button key={a} onClick={() => trocarApp(a)} aria-pressed={app === a}
+                  className={clsx('rounded-md px-2.5 py-1 text-xs font-semibold transition', app === a ? 'bg-white text-navy-950 shadow' : 'text-white/70 hover:text-white')}>
+                  {APP_LABEL[a]}
+                </button>
+              ))}
+            </div>
+          )}
+          {apps.length === 1 && !appTi && <span className="mr-2 rounded-md bg-white/10 px-2.5 py-1 text-xs font-semibold">{APP_LABEL[app]}</span>}
           <nav className="hidden flex-1 flex-wrap gap-1 lg:flex">
             <NavLink to="/" end className={link}>Projetos</NavLink>
             <NavLink to="/cronograma" className={link}>Cronograma</NavLink>
             <NavLink to="/quadro" className={link}>Quadro</NavLink>
-            <NavLink to="/pedidos" className={link}>Pedidos{novos > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[11px] font-bold text-navy-950" aria-label={canEdit ? `${novos} novos` : `${novos} esperando você`}>{novos}</span>}</NavLink>
+            <NavLink to="/pedidos" className={link}>{appTi ? 'Pedidos' : 'Pedidos à TI'}{novos > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[11px] font-bold text-navy-950" aria-label={canEdit ? `${novos} novos` : `${novos} esperando você`}>{novos}</span>}</NavLink>
             <NavLink to="/minhas-etapas" className={link}>Minhas etapas</NavLink>
             <NavLink to="/dashboard" className={link}>Dashboard</NavLink>
-            <NavLink to="/novidades" className={link}>Novidades</NavLink>
-            <MoreMenu isAdmin={isAdmin} />
-            {isAdmin && <NavLink to="/admin/usuarios" className={link}>Usuários</NavLink>}
+            {appTi && <NavLink to="/novidades" className={link}>Novidades</NavLink>}
+            <MoreMenu isAdmin={isAdmin && appTi} />
+            {gerenciaUsuarios && <NavLink to="/admin/usuarios" className={link}>Usuários</NavLink>}
           </nav>
           <span className="hidden font-mono text-[11px] uppercase tracking-wider text-white/60 xl:inline">
             {profile?.nome} · {profile && ROLE_LABEL[profile.role]}
           </span>
           <NotificationBell iconClass={iconBtn} />
-          <MobileMenu open={menu} onClose={fecharMenu} isAdmin={isAdmin} novos={novos}>
+          <MobileMenu open={menu} onClose={fecharMenu} isAdmin={isAdmin && appTi} gerencia={gerenciaUsuarios} appTi={appTi} novos={novos}>
             <p className="px-3 pb-3 font-mono text-[11px] uppercase tracking-wider text-white/60">{profile?.nome} · {profile && ROLE_LABEL[profile.role]}</p>
             <div className="grid gap-0.5">
               <NavLink to="/trocar-senha" className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-base text-white/80 active:bg-white/10"><KeyRound size={17} />Minha senha</NavLink>

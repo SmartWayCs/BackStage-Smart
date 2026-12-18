@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Eye, FolderLock, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Users, Wrench } from 'lucide-react'
+import { Briefcase, Eye, FolderLock, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Users, Wrench } from 'lucide-react'
 import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
 import { StatTile } from '@/components/ui/StatTile'
@@ -13,6 +13,7 @@ import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { DeleteUserDialog } from './DeleteUserDialog'
 import { AcessosDialog } from './AcessosDialog'
 import { useAreas, useTodosAcessos } from '@/features/acessos/api'
+import { usePermissions } from '@/hooks/usePermissions'
 import type { Profile, UserRole } from '@/types/database.types'
 
 type Modal = { kind: 'acessos'; user: Profile } | { kind: 'new' } | { kind: 'edit'; user: Profile } | { kind: 'reset'; user: Profile } | { kind: 'delete'; user: Profile } | null
@@ -20,6 +21,7 @@ type Modal = { kind: 'acessos'; user: Profile } | { kind: 'new' } | { kind: 'edi
 const ROLE_META: Record<UserRole, { label: string; icon: typeof Eye; cls: string }> = {
   admin: { label: 'Admin', icon: ShieldCheck, cls: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300' },
   ti: { label: 'TI', icon: Wrench, cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300' },
+  comercial: { label: 'Comercial', icon: Briefcase, cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' },
   supervisao: { label: 'Supervisão', icon: Eye, cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
 }
 
@@ -38,15 +40,18 @@ export function UsersPage() {
     },
   })
 
-  const all = users.data ?? []
-  const acessos = useTodosAcessos()
+  const { isAdmin } = usePermissions()
+  // A supervisão gerencia só os usuários do Comercial.
+  const all = (users.data ?? []).filter((u) => isAdmin || u.role === 'comercial')
+  const acessos = useTodosAcessos(isAdmin)
   const areas = useAreas()
   /** Resumo do que a pessoa vê, para o card: "TI (ver) · Comercial (editar) · 2 projetos". */
   const resumoAcessos = (u: Profile) => {
-    if (u.role === 'ti') return 'Vê e edita tudo'
     const meus = (acessos.data ?? []).filter((a) => a.user_id === u.id)
-    if (!meus.length) return null
-    const partes = meus.filter((a) => a.area_id).map((a) => `${areas.data?.find((x) => x.id === a.area_id)?.nome ?? a.area_id} (${a.pode_editar ? 'editar' : 'ver'})`)
+    const proprio = u.role === 'ti' ? ['TI (editar)'] : u.role === 'comercial' ? ['Comercial (editar)'] : []
+    if (!meus.length && !proprio.length) return null
+    const partes = [...proprio, ...meus.filter((a) => a.area_id).map((a) => `${areas.data?.find((x) => x.id === a.area_id)?.nome ?? a.area_id} (${a.pode_editar ? 'editar' : 'ver'})`)
+    ]
     const avulsos = meus.filter((a) => a.project_id).length
     if (avulsos) partes.push(`${avulsos} projeto${avulsos > 1 ? 's' : ''}`)
     return partes.join(' · ')
@@ -63,6 +68,7 @@ export function UsersPage() {
   const tabs: { value: UserRole | 'todos'; label: string; n: number }[] = [
     { value: 'todos', label: 'Todos', n: all.length },
     { value: 'ti', label: 'TI', n: count('ti') },
+    { value: 'comercial', label: 'Comercial', n: count('comercial') },
     { value: 'supervisao', label: 'Supervisão', n: count('supervisao') },
   ]
 
@@ -78,9 +84,10 @@ export function UsersPage() {
       </header>
 
       {all.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile icon={Users} label="Usuários" value={all.length} delay={0} />
           <StatTile icon={Wrench} label="TI" value={count('ti')} delay={120} />
+          <StatTile icon={Briefcase} label="Comercial" value={count('comercial')} tone="violet" delay={150} />
           <StatTile icon={Eye} label="Supervisão" value={count('supervisao')} tone="green" delay={180} />
         </div>
       )}
@@ -127,7 +134,7 @@ export function UsersPage() {
                   const resumo = resumoAcessos(u)
                   return resumo
                     ? <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><FolderLock size={14} className="shrink-0 text-slate-400" /><span className="truncate">{resumo}</span></p>
-                    : acessos.data && <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><FolderLock size={12} />Sem acesso a projetos</p>
+                    : isAdmin && acessos.data && <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><FolderLock size={12} />Sem acesso a projetos</p>
                 })()}
 
                 {u.must_change_password && (
@@ -138,7 +145,7 @@ export function UsersPage() {
 
                 <div className="mt-auto flex gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                   <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'edit', user: u })}><Pencil size={14} />Editar</button>
-                  {u.role !== 'ti' && <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'acessos', user: u })}><FolderLock size={14} />Acessos</button>}
+                  {isAdmin && <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'acessos', user: u })}><FolderLock size={14} />Acessos</button>}
                   {u.id === me?.id
                     ? <Link to="/trocar-senha" className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700"><KeyRound size={14} />Alterar minha senha</Link>
                     : <>

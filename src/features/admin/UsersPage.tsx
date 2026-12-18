@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Eye, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Users, Wrench } from 'lucide-react'
+import { Eye, FolderLock, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Users, Wrench } from 'lucide-react'
 import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
 import { StatTile } from '@/components/ui/StatTile'
@@ -11,9 +11,11 @@ import { EditUserDialog } from './EditUserDialog'
 import { NewUserDialog } from './NewUserDialog'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { DeleteUserDialog } from './DeleteUserDialog'
+import { AcessosDialog } from './AcessosDialog'
+import { useAreas, useTodosAcessos } from '@/features/acessos/api'
 import type { Profile, UserRole } from '@/types/database.types'
 
-type Modal = { kind: 'new' } | { kind: 'edit'; user: Profile } | { kind: 'reset'; user: Profile } | { kind: 'delete'; user: Profile } | null
+type Modal = { kind: 'acessos'; user: Profile } | { kind: 'new' } | { kind: 'edit'; user: Profile } | { kind: 'reset'; user: Profile } | { kind: 'delete'; user: Profile } | null
 
 const ROLE_META: Record<UserRole, { label: string; icon: typeof Eye; cls: string }> = {
   admin: { label: 'Admin', icon: ShieldCheck, cls: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300' },
@@ -37,6 +39,18 @@ export function UsersPage() {
   })
 
   const all = users.data ?? []
+  const acessos = useTodosAcessos()
+  const areas = useAreas()
+  /** Resumo do que a pessoa vê, para o card: "TI (ver) · Comercial (editar) · 2 projetos". */
+  const resumoAcessos = (u: Profile) => {
+    if (u.role === 'ti') return 'Vê e edita tudo'
+    const meus = (acessos.data ?? []).filter((a) => a.user_id === u.id)
+    if (!meus.length) return null
+    const partes = meus.filter((a) => a.area_id).map((a) => `${areas.data?.find((x) => x.id === a.area_id)?.nome ?? a.area_id} (${a.pode_editar ? 'editar' : 'ver'})`)
+    const avulsos = meus.filter((a) => a.project_id).length
+    if (avulsos) partes.push(`${avulsos} projeto${avulsos > 1 ? 's' : ''}`)
+    return partes.join(' · ')
+  }
   const count = (r: UserRole) => all.filter((u) => u.role === r).length
 
   const filtered = useMemo(() => {
@@ -109,6 +123,13 @@ export function UsersPage() {
 
                 <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><Mail size={14} className="shrink-0 text-slate-400" /><span className="truncate">{u.email}</span></p>
 
+                {(() => {
+                  const resumo = resumoAcessos(u)
+                  return resumo
+                    ? <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><FolderLock size={14} className="shrink-0 text-slate-400" /><span className="truncate">{resumo}</span></p>
+                    : acessos.data && <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><FolderLock size={12} />Sem acesso a projetos</p>
+                })()}
+
                 {u.must_change_password && (
                   <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                     <KeyRound size={12} />Aguardando troca de senha
@@ -117,6 +138,7 @@ export function UsersPage() {
 
                 <div className="mt-auto flex gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                   <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'edit', user: u })}><Pencil size={14} />Editar</button>
+                  {u.role !== 'ti' && <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'acessos', user: u })}><FolderLock size={14} />Acessos</button>}
                   {u.id === me?.id
                     ? <Link to="/trocar-senha" className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700"><KeyRound size={14} />Alterar minha senha</Link>
                     : <>
@@ -141,6 +163,7 @@ export function UsersPage() {
         </div>
       )}
 
+      {modal?.kind === 'acessos' && <AcessosDialog user={modal.user} onClose={() => setModal(null)} />}
       {modal?.kind === 'new' && <NewUserDialog onClose={() => setModal(null)} />}
       {modal?.kind === 'delete' && <DeleteUserDialog user={modal.user} onClose={() => setModal(null)} />}
       {modal?.kind === 'edit' && <EditUserDialog user={modal.user} isSelf={modal.user.id === me?.id} onClose={() => setModal(null)} />}

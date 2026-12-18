@@ -19,7 +19,7 @@ type Tab = 'explicacao' | 'prazos' | 'bloqueio' | 'notas' | 'imagens'
 
 /** Detalhes de uma etapa, em partes: o essencial no topo e o resto em abas, com um único "Salvar". */
 export function StageDialog({ stage, projectId, onClose }: { stage: Stage; projectId: string; onClose: () => void }) {
-  const { canEdit } = usePermissions()
+  const { canEdit } = usePermissions(projectId)
   const { profile } = useAuth()
   const { update, remove: removeStage } = useStageMutations(projectId)
   const { upload, remove } = useAttachmentMutations(projectId, profile?.id, { stage_id: stage.id })

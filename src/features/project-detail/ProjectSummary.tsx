@@ -23,7 +23,7 @@ function Meta({ label, children }: { label: string; children: React.ReactNode })
 
 /** Parte 1 da página: o resumo do projeto e a situação atual. Editar fica numa janela à parte. */
 export function ProjectSummary({ project, onEdit }: { project: ProjectRow; onEdit: () => void }) {
-  const { canEdit } = usePermissions()
+  const { canEdit } = usePermissions(project.id)
   const profiles = useProfileMap()
   const update = useUpdateProject()
   const done = isProjectDone(project)

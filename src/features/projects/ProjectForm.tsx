@@ -2,11 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { PRIORITY_LABEL, PRIORITY_ORDER } from '@/lib/constants'
 import { parseTags } from '@/lib/utils'
 import { MemberPicker } from './MemberPicker'
+import { useAreas } from '@/features/acessos/api'
+import { usePermissions } from '@/hooks/usePermissions'
 import type { Priority, ProjetoModo } from '@/types/database.types'
 
 export interface NewProjectValues {
   nome: string; descricao: string | null; prioridade: Priority; modo: ProjetoModo
-  responsaveis_ids: string[]; data_inicio: string | null; prazo: string | null; tags: string[]
+  responsaveis_ids: string[]; data_inicio: string | null; prazo: string | null; tags: string[]; area_id: string
 }
 
 export function ProjectForm({ onSubmit, busy, onCancel }: {
@@ -20,12 +22,16 @@ export function ProjectForm({ onSubmit, busy, onCancel }: {
   const [inicio, setInicio] = useState('')
   const [prazo, setPrazo] = useState('')
   const [tags, setTags] = useState('')
+  const { areasEditaveis } = usePermissions()
+  const areas = (useAreas().data ?? []).filter((a) => !areasEditaveis || areasEditaveis.includes(a.id))
+  const [area, setArea] = useState('')
+  const areaId = area || areas[0]?.id || ''
 
   function submit(e: FormEvent) {
     e.preventDefault()
     onSubmit({
       nome: nome.trim(), descricao: descricao.trim() || null, prioridade, modo,
-      responsaveis_ids: responsaveis, data_inicio: inicio || null, prazo: prazo || null, tags: parseTags(tags),
+      responsaveis_ids: responsaveis, data_inicio: inicio || null, prazo: prazo || null, tags: parseTags(tags), area_id: areaId,
     })
   }
 
@@ -43,6 +49,11 @@ export function ProjectForm({ onSubmit, busy, onCancel }: {
             {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</select></label>
         <label className={label}><span>Tags (separadas por vírgula)</span>
           <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /></label>
+        {areas.length > 1 && (
+          <label className={label}><span>Área</span>
+            <select className="input" value={areaId} onChange={(e) => setArea(e.target.value)}>
+              {areas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
+        )}
         <label className={label}><span>Fase do projeto</span>
           <select className="input" value={modo} onChange={(e) => setModo(e.target.value as ProjetoModo)}>
             <option value="desenvolvimento">Em desenvolvimento</option>
@@ -54,7 +65,7 @@ export function ProjectForm({ onSubmit, busy, onCancel }: {
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className="btn-ghost" onClick={onCancel}>Cancelar</button>
-        <button className="btn-primary" disabled={busy || !nome.trim()}>{busy ? 'Criando…' : 'Criar projeto'}</button>
+        <button className="btn-primary" disabled={busy || !nome.trim() || !areaId}>{busy ? 'Criando…' : 'Criar projeto'}</button>
       </div>
     </form>
   )

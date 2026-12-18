@@ -11,7 +11,7 @@ const MAX_BYTES = 50 * 1024 * 1024
 
 export function Attachments({ projectId }: { projectId: string }) {
   const { profile } = useAuth()
-  const { canEdit } = usePermissions()
+  const { canEdit } = usePermissions(projectId)
   const profiles = useProfileMap()
   const { data: all, isLoading } = useAttachments(projectId)
   const data = all?.filter((a) => !a.stage_id) // os de etapa/tarefa aparecem nelas

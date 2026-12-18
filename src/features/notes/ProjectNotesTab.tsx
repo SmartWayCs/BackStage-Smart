@@ -7,7 +7,7 @@ import { NotesEditor } from './NotesEditor'
 
 /** Notas e documentação do projeto: decisões técnicas, acessos, contatos, "como funciona". */
 export function ProjectNotesTab({ projectId }: { projectId: string }) {
-  const { canEdit } = usePermissions()
+  const { canEdit } = usePermissions(projectId)
   const qc = useQueryClient()
   const note = useQuery({
     queryKey: ['project-notes', projectId],

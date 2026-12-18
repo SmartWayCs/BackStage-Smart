@@ -6,6 +6,8 @@ import { PRIORITY_LABEL, PRIORITY_ORDER } from '@/lib/constants'
 import { parseHours, parseTags } from '@/lib/utils'
 import { useDeleteProject, useSetProjectMembers, useUpdateProject } from '@/features/projects/api'
 import { MemberPicker } from '@/features/projects/MemberPicker'
+import { useAreas } from '@/features/acessos/api'
+import { usePermissions } from '@/hooks/usePermissions'
 import type { Priority, ProjectRow, ProjetoModo } from '@/types/database.types'
 
 /** Edição de todos os dados do projeto numa janela só, com um único "Salvar". */
@@ -24,6 +26,10 @@ export function EditProjectDialog({ project, onClose }: { project: ProjectRow; o
   const [tags, setTags] = useState(project.tags.join(', '))
   const [horas, setHoras] = useState(project.horas_previstas?.toString() ?? '')
   const [responsaveis, setResponsaveis] = useState<string[]>(project.responsaveis_ids)
+  // Trocar a área só para uma área em que a pessoa também cria projetos.
+  const { areasEditaveis } = usePermissions()
+  const areas = (useAreas().data ?? []).filter((a) => !areasEditaveis || areasEditaveis.includes(a.id) || a.id === project.area_id)
+  const [area, setArea] = useState(project.area_id)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -31,7 +37,7 @@ export function EditProjectDialog({ project, onClose }: { project: ProjectRow; o
     if (changedMembers) setMembers.mutate({ projectId: project.id, prev: project.responsaveis_ids, next: responsaveis })
     update.mutate({
       id: project.id,
-      patch: { nome: nome.trim(), descricao: descricao.trim() || null, prioridade, modo, data_inicio: inicio || null, prazo: prazo || null, tags: parseTags(tags), horas_previstas: parseHours(horas) },
+      patch: { nome: nome.trim(), descricao: descricao.trim() || null, prioridade, modo, data_inicio: inicio || null, prazo: prazo || null, tags: parseTags(tags), horas_previstas: parseHours(horas), area_id: area },
     }, { onSuccess: onClose })
   }
 
@@ -50,6 +56,11 @@ export function EditProjectDialog({ project, onClose }: { project: ProjectRow; o
               {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</select></label>
           <label className={label}><span>Previsão de horas do projeto</span>
             <input className="input" inputMode="decimal" placeholder="Ex.: 960" value={horas} onChange={(e) => setHoras(e.target.value)} /></label>
+          {areas.length > 1 && (
+            <label className={label}><span>Área</span>
+              <select className="input" value={area} onChange={(e) => setArea(e.target.value)}>
+                {areas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
+          )}
           <label className={label}><span>Fase do projeto</span>
             <select className="input" value={modo} onChange={(e) => setModo(e.target.value as ProjetoModo)}>
               <option value="desenvolvimento">Em desenvolvimento</option>

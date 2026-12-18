@@ -26,7 +26,7 @@ function HoursTile({ label, value, children, tone }: { label: string; value: str
 
 /** Visão de leitura: tudo o que foi explicado sobre cada etapa, em ordem, com horas, datas e imagens. */
 export function PlanningTab({ project }: { project: ProjectRow }) {
-  const { canEdit } = usePermissions()
+  const { canEdit } = usePermissions(project.id)
   const profiles = useProfileMap()
   const { owners } = useStageOwners()
   const stages = useStages(project.id).data ?? []

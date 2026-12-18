@@ -14,6 +14,7 @@ import { ProjectGridCard, ownersOf } from './ProjectCard'
 import { ProjectTable } from './ProjectTable'
 import { ProjectForm } from './ProjectForm'
 import { PedidosAlerta } from '@/features/requests/PedidosAlerta'
+import { useAreas } from '@/features/acessos/api'
 import type { Priority, ProjetoModo } from '@/types/database.types'
 
 type View = 'grade' | 'lista'
@@ -25,8 +26,9 @@ function loadView(): View {
 }
 
 export function ProjectsPage() {
-  const { canEdit } = usePermissions()
+  const { canCreateProject: canEdit } = usePermissions()
   const projects = useProjects()
+  const areas = useAreas()
   const profiles = useProfiles()
   const profileMap = useProfileMap()
   const stageSummary = useStageSummary()
@@ -39,6 +41,7 @@ export function ProjectsPage() {
   const [tag, setTag] = useState('')
   const [fase, setFase] = useState<ProjetoModo | ''>('')
   const [atrasados, setAtrasados] = useState(false)
+  const [area, setArea] = useState('')
   const [creating, setCreating] = useState(false)
   const [params, setParams] = useSearchParams()
 
@@ -77,22 +80,24 @@ export function ProjectsPage() {
       (!prioridade || p.prioridade === prioridade) &&
       (!tag || p.tags.includes(tag)) &&
       (!fase || p.modo === fase) &&
+      (!area || p.area_id === area) &&
       (!atrasados || projectOverdue(p)))
-  }, [all, q, responsavel, prioridade, tag, fase, atrasados])
+  }, [all, q, responsavel, prioridade, tag, fase, atrasados, area])
 
   const lastPage = Math.max(1, Math.ceil(filtered.length / POR_PAGINA))
   const page = Math.min(Math.max(1, Number(params.get('pagina')) || 1), lastPage)
   const visible = filtered.slice((page - 1) * POR_PAGINA, page * POR_PAGINA)
   const changePage = (n: number) => { goTo(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }
 
-  const hasFilter = Boolean(q || responsavel || prioridade || tag || fase || atrasados)
-  const clear = () => { setQ(''); setResponsavel(''); setPrioridade(''); setTag(''); setFase(''); setAtrasados(false); goTo(1, true) }
+  const hasFilter = Boolean(q || responsavel || prioridade || tag || fase || atrasados || area)
+  const areasComProjeto = (areas.data ?? []).filter((a) => all.some((p) => p.area_id === a.id))
+  const clear = () => { setQ(''); setResponsavel(''); setPrioridade(''); setTag(''); setFase(''); setAtrasados(false); setArea(''); goTo(1, true) }
 
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Portfólio da TI</p>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Portfólio</p>
           <h1 className="text-3xl font-bold tracking-tight">Projetos</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -133,6 +138,12 @@ export function ProjectsPage() {
           <option value="">Todas as prioridades</option>
           {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
         </select>
+        {areasComProjeto.length > 1 && (
+          <select className="input h-10 w-auto rounded-lg" value={area} onChange={(e) => filtro(setArea)(e.target.value)} aria-label="Área">
+            <option value="">Todas as áreas</option>
+            {areasComProjeto.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+          </select>
+        )}
         <select className="input h-10 w-auto rounded-lg" value={fase} onChange={(e) => filtro(setFase)(e.target.value as ProjetoModo | '')} aria-label="Fase">
           <option value="">Todas as fases</option>
           <option value="desenvolvimento">Em desenvolvimento</option>
@@ -159,7 +170,7 @@ export function ProjectsPage() {
         <div className="card grid place-items-center gap-3 p-12 text-center">
           <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-brand to-accent text-white shadow-lg shadow-brand/30"><FolderPlus size={26} /></span>
           <p className="text-lg font-semibold">Nenhum projeto ainda</p>
-          <p className="max-w-sm text-sm text-slate-500">{canEdit ? 'Crie o primeiro projeto para começar a organizar as etapas da TI.' : 'Quando a TI criar projetos, eles aparecerão aqui.'}</p>
+          <p className="max-w-sm text-sm text-slate-500">{canEdit ? 'Crie o primeiro projeto para começar a organizar as etapas.' : 'Ainda não há projetos liberados para você. Peça acesso à TI.'}</p>
           {canEdit && <button className="btn-primary mt-1 rounded-xl px-4 py-2.5" onClick={() => setCreating(true)}><Plus size={16} />Criar projeto</button>}
         </div>
       )}

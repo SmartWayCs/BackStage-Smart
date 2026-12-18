@@ -1,5 +1,7 @@
 -- 0037: a lista de projetos (view) passa a trazer a área do projeto, para filtrar e mostrar no app.
-create or replace view public.projects_with_progress
+drop view if exists public.projects_with_progress;
+
+create view public.projects_with_progress
 with (security_invoker = true) as
 select
   p.id, p.nome, p.descricao, p.prioridade, p.situacao_atual, p.data_inicio, p.prazo, p.tags,
@@ -23,3 +25,5 @@ left join lateral (
          sum(horas_realizadas) as horas_real
   from public.project_stages where project_id = p.id
 ) t on true;
+
+grant select on public.projects_with_progress to authenticated;

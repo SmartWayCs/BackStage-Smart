@@ -13,8 +13,10 @@ export function StatusTag({ value, onChange, className }: { value: EtapaStatus; 
       <span className={clsx('size-1.5 rounded-full', ETAPA_STATUS_DOT[value])} />
       <select value={value} onChange={(e) => onChange(e.target.value as EtapaStatus)} aria-label="Status da etapa"
         onClick={(e) => e.stopPropagation()}
+        // mexer na lista não pode arrastar nem abrir o card da etapa
+        onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
         className="cursor-pointer appearance-none border-0 bg-transparent py-0 pr-4 text-xs font-medium outline-none">
-        {ETAPA_STATUS_ORDER.map((s) => <option key={s} value={s} className="text-slate-900">{ETAPA_STATUS_LABEL[s]}</option>)}
+        {ETAPA_STATUS_ORDER.map((s) => <option key={s} value={s}>{ETAPA_STATUS_LABEL[s]}</option>)}
       </select>
       <span className="pointer-events-none absolute right-2 text-[8px] opacity-60">▼</span>
     </label>

@@ -34,7 +34,7 @@ type Zoom = keyof typeof ZOOM
 /** Cronograma da TI: cada desenvolvedor coloca à mão o que vai fazer em cada semana, meses à frente. */
 export function CronogramaPage() {
   const { profile } = useAuth()
-  const { isAdmin, role, canEdit } = usePermissions()
+  const { canEdit, app } = usePermissions()
   const profiles = useProfiles()
   const projects = useProjects()
   const [params, setParams] = useSearchParams()
@@ -97,7 +97,8 @@ export function CronogramaPage() {
   const daSemana = useCronograma(hoje, somaDias(hoje, 4))
 
   const cols = useMemo(() => colunasDeDias(inicio, range.semanas), [inicio, range.semanas])
-  const devs = useMemo(() => (profiles.data ?? []).filter((p) => p.role === 'ti' || p.role === 'admin'), [profiles.data])
+  // Linhas do cronograma: a equipe do app atual.
+  const devs = useMemo(() => (profiles.data ?? []).filter((p) => app === 'ti' ? p.role === 'ti' || p.role === 'admin' : p.role === 'comercial'), [profiles.data, app])
   const linhas = devs.filter((d) => !pessoa || d.id === pessoa)
   const nomeProjeto = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.nome])), [projects.data])
   // Cor de cada projeto pela ordem de criação: cores bem diferentes e estáveis.
@@ -105,8 +106,8 @@ export function CronogramaPage() {
   const filtra = (it: CronogramaItem) => (!projeto || (projeto === 'sem' ? !it.project_id : it.project_id === projeto))
   const itens = (dados.data ?? []).filter(filtra)
 
-  const podeEditarLinha = (userId: string) => isAdmin || (role === 'ti' && userId === profile?.id)
-  const podeEditarItem = (it: CronogramaItem) => isAdmin || (role === 'ti' && pessoasDo(it).includes(profile?.id ?? ''))
+  const podeEditarLinha = (_userId: string) => canEdit
+  const podeEditarItem = (_it: CronogramaItem) => canEdit
   const usados = [...new Set(itens.map((i) => i.project_id))]
   const nomePessoa = (id: string) => devs.find((d) => d.id === id)?.nome ?? 'outra pessoa'
 

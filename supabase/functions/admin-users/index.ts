@@ -1,6 +1,6 @@
-// Edge Function: gestão de usuários pela TI (criar, editar, redefinir senha, excluir).
-// Roda no servidor do Supabase com a service role (que nunca vai para o navegador)
-// e só aceita chamadas de quem é da TI.
+// Edge Function: gestão de usuários (criar, editar, redefinir senha, excluir).
+// Roda no servidor do Supabase com a service role (que nunca vai para o navegador).
+// A TI gerencia todo mundo; a supervisão gerencia só os usuários do Comercial.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const cors = {
@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 const fail = (error: string, status = 400) => json({ error }, status)
 
-const ROLES = ['ti', 'supervisao']
+const ROLES = ['ti', 'supervisao', 'comercial']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const USERNAME = /^[a-z0-9._-]{3,30}$/
 
@@ -29,7 +29,17 @@ Deno.serve(async (req) => {
   const { data: caller, error: callerError } = await admin.auth.getUser(token)
   if (callerError || !caller.user) return fail('Sessão inválida', 401)
   const { data: me } = await admin.from('profiles').select('role').eq('id', caller.user.id).single()
-  if (me?.role !== 'ti') return fail('Apenas a TI pode gerenciar usuários', 403)
+  const ehTi = me?.role === 'ti'
+  if (!ehTi && me?.role !== 'supervisao') return fail('Sem permissão para gerenciar usuários', 403)
+  // Supervisão: só cria, edita, redefine e exclui quem é (e continua) do Comercial.
+  const perfilDe = async (id: string) => (await admin.from('profiles').select('role').eq('id', id).maybeSingle()).data?.role as string | undefined
+  const podeMexer = async (alvoId: string | null, novoPerfil: string | null) => {
+    if (ehTi) return true
+    if (novoPerfil !== null && novoPerfil !== 'comercial') return false
+    if (alvoId !== null && (await perfilDe(alvoId)) !== 'comercial') return false
+    return true
+  }
+  const semPermissao = () => fail('A supervisão só gerencia usuários do Comercial', 403)
 
   // 2) O que ele quer fazer?
   // deno-lint-ignore no-explicit-any
@@ -56,6 +66,7 @@ Deno.serve(async (req) => {
     if (await usernameTaken(username)) return fail('Esse nome de usuário já está em uso')
     if (senha.length < 8) return fail('A senha precisa ter ao menos 8 caracteres')
     if (!ROLES.includes(role)) return fail('Perfil inválido')
+    if (!(await podeMexer(null, role))) return semPermissao()
 
     const { data, error } = await admin.auth.admin.createUser({
       email, password: senha, email_confirm: true, user_metadata: { nome, username },
@@ -81,7 +92,8 @@ Deno.serve(async (req) => {
     if (!EMAIL.test(email)) return fail('E-mail inválido')
     if (!USERNAME.test(username)) return fail('Usuário inválido: use de 3 a 30 letras minúsculas, números, ponto, hífen ou _')
     if (!ROLES.includes(role)) return fail('Perfil inválido')
-    if (id === caller.user.id && role !== 'ti') return fail('Você não pode tirar o seu próprio acesso de TI')
+    if (!(await podeMexer(id, role))) return semPermissao()
+    if (ehTi && id === caller.user.id && role !== 'ti') return fail('Você não pode tirar o seu próprio acesso de TI')
     if (await usernameTaken(username, id)) return fail('Esse nome de usuário já está em uso')
 
     const { error } = await admin.auth.admin.updateUserById(id, {
@@ -100,6 +112,7 @@ Deno.serve(async (req) => {
     const senha = String(body.senha ?? '')
     if (!id) return fail('Usuário não informado')
     if (senha.length < 8) return fail('A senha precisa ter ao menos 8 caracteres')
+    if (!(await podeMexer(id, null))) return semPermissao()
 
     const { error } = await admin.auth.admin.updateUserById(id, { password: senha })
     if (error) return fail(error.message)
@@ -114,6 +127,7 @@ Deno.serve(async (req) => {
     const id = String(body.id ?? '')
     if (!id) return fail('Usuário não informado')
     if (id === caller.user.id) return fail('Você não pode excluir a sua própria conta')
+    if (!(await podeMexer(id, null))) return semPermissao()
     const { data: alvo } = await admin.from('profiles').select('role').eq('id', id).maybeSingle()
     if (!alvo) return fail('Usuário não encontrado', 404)
     if (alvo.role === 'ti') {

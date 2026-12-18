@@ -43,7 +43,7 @@ export function RequestPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const { canEdit } = usePermissions()
+  const { isAdmin: canEdit } = usePermissions()
   const profiles = useProfileMap()
   const projects = useProjects().data ?? []
   const q = useRequest(id)

@@ -38,7 +38,7 @@ export function useMeusAcessos() {
   const { profile } = useAuth()
   return useQuery({
     queryKey: ['acessos', 'meus', profile?.id],
-    enabled: !!profile?.id && profile.role !== 'ti',
+    enabled: !!profile?.id,
     queryFn: async () => {
       const { data, error } = await supabase.from('acessos').select('*').eq('user_id', profile!.id)
       if (error) throw error
@@ -52,7 +52,7 @@ export function usePodeEditarProjeto(projectId: string | undefined) {
   const { profile } = useAuth()
   return useQuery({
     queryKey: ['acessos', 'pode-editar', profile?.id, projectId],
-    enabled: !!projectId && !!profile && profile.role !== 'ti',
+    enabled: !!projectId && !!profile,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('pode_editar_projeto', { p_project: projectId! })
       if (error) throw error

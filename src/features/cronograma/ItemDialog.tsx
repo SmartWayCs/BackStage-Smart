@@ -24,7 +24,7 @@ interface Props {
 /** Criar, editar ou só ver (supervisão) um item do cronograma. */
 export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: Props) {
   const { profile } = useAuth()
-  const { isAdmin, role } = usePermissions()
+  const { canEdit } = usePermissions()
   const projects = useProjects().data ?? []
   const stages = useAllStages().data ?? []
   const { create, update, remove } = useCronogramaMutations()
@@ -44,10 +44,9 @@ export function ItemDialog({ item, novo, copiaDe, devs, onClose, onDuplicar }: P
   const [horas, setHoras] = useState(base?.horas_previstas?.toString() ?? '')
   const [situacao, setSituacao] = useState<CronogramaSituacao>(copiaDe ? 'a_fazer' : base?.situacao ?? 'a_fazer')
 
-  // Admin edita tudo; TI edita o que tem o nome dele (sozinho ou dividindo).
-  const podeEditar = isAdmin || (role === 'ti' && (item ? pessoasDo(item).includes(eu) : true))
-  // TI não pode tirar a si mesmo de um item (perderia o acesso a ele).
-  const travado = (id: string) => !isAdmin && id === eu
+  // Quem edita o app atual (TI no da TI, Comercial no do Comercial) edita todo o cronograma dele.
+  const podeEditar = canEdit
+  const travado = (_id: string) => false
   function alternarPessoa(id: string) {
     if (travado(id)) return
     setPessoas((ps) => ps.includes(id) ? ps.filter((p) => p !== id) : [...ps, id])

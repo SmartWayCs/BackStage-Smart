@@ -25,7 +25,7 @@ const ordem = (a: PedidoRow, b: PedidoRow) =>
  */
 export function PedidosAlerta() {
   const { profile } = useAuth()
-  const { canEdit } = usePermissions()
+  const { isAdmin: canEdit } = usePermissions()
   const profiles = useProfileMap()
   const all = useRequests().data ?? []
 

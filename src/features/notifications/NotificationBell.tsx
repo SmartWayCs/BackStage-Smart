@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Bell, BellRing, CheckCheck, X } from 'lucide-react'
+import { Bell, BellRing, CheckCheck, Volume2, VolumeX, X } from 'lucide-react'
 import clsx from 'clsx'
 import { timeAgo } from '@/lib/utils'
 import { useProfileMap } from '@/hooks/useProfileMap'
 import { supabase } from '@/lib/supabase'
 import { useNotificationMutations, useNotifications } from './api'
+import { apitar, salvarSom, somLigado } from './som'
 import type { Notificacao } from '@/types/database.types'
+
+/** Pedido novo apita a cada 10 s até ser visto. */
+const INTERVALO_APITO = 10_000
+const ehPedidoNovo = (n: Notificacao) => n.tipo === 'pedido_novo'
 
 const suportaNavegador = typeof window !== 'undefined' && 'Notification' in window
 
@@ -27,11 +32,13 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
   const [open, setOpen] = useState(false)
   const [popup, setPopup] = useState<Notificacao | null>(null)
   const [perm, setPerm] = useState(suportaNavegador ? Notification.permission : 'denied')
+  const [som, setSom] = useState(somLigado)
   const vistos = useRef<Set<string> | null>(null)
   const box = useRef<HTMLDivElement>(null)
 
   const list = q.data ?? []
   const naoLidas = list.filter((n) => !n.lida_em)
+  const apitando = som && naoLidas.some(ehPedidoNovo)
 
   function abrir(n: Notificacao) {
     if (!n.lida_em) read.mutate(n.id)
@@ -59,8 +66,17 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
     novas.forEach((n) => avisoNavegador(n, () => abrir(n)))
   }, [q.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Pedido novo não lido: apita agora e a cada 10 s, até abrir o pedido ou marcar como lido.
   useEffect(() => {
-    if (!popup) return
+    if (!apitando) return
+    apitar()
+    const t = setInterval(apitar, INTERVALO_APITO)
+    return () => clearInterval(t)
+  }, [apitando])
+
+  // O aviso de pedido novo fica na tela até ser visto; os outros somem em 8 s.
+  useEffect(() => {
+    if (!popup || ehPedidoNovo(popup)) return
     const t = setTimeout(() => setPopup(null), 8000)
     return () => clearTimeout(t)
   }, [popup])
@@ -73,6 +89,16 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc) }
   }, [open])
+
+  function fecharPopup() {
+    // Fechar o aviso de pedido novo conta como visto: para o apito.
+    if (popup && ehPedidoNovo(popup) && !popup.lida_em) read.mutate(popup.id)
+    setPopup(null)
+  }
+
+  function alternarSom() {
+    setSom((v) => { salvarSom(!v); return !v })
+  }
 
   async function ativarNavegador() {
     if (!suportaNavegador) return
@@ -95,6 +121,10 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
         <div className="absolute right-0 top-full z-30 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
             <p className="font-semibold">Notificações</p>
+            <button className="ml-auto mr-3 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-brand"
+              onClick={alternarSom} title={som ? 'Desligar o apito de pedido novo neste computador' : 'Ligar o apito de pedido novo neste computador'}>
+              {som ? <Volume2 size={13} /> : <VolumeX size={13} />}{som ? 'Som ligado' : 'Som desligado'}
+            </button>
             {naoLidas.length > 0 && (
               <button className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline" onClick={() => readAll.mutate(naoLidas.map((n) => n.id))}>
                 <CheckCheck size={13} />Marcar todas como lidas
@@ -136,7 +166,7 @@ export function NotificationBell({ iconClass }: { iconClass: string }) {
               {popup.texto && <span className="line-clamp-2 block text-xs text-slate-500">{popup.texto}</span>}
               <span className="mt-1 block text-xs font-medium text-brand">{popup.request_id ? 'Abrir pedido' : 'Abrir'}</span>
             </button>
-            <button className="text-slate-400 hover:text-slate-600" onClick={() => setPopup(null)} aria-label="Fechar aviso"><X size={14} /></button>
+            <button className="text-slate-400 hover:text-slate-600" onClick={fecharPopup} aria-label="Fechar aviso"><X size={14} /></button>
           </div>
         </div>,
         document.body,

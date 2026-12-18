@@ -33,7 +33,7 @@ function SortableStage({ id, disabled, children }: { id: string; disabled: boole
 
 /** Cada etapa é um card (uma tarefa grande do projeto), com uma tag de status. */
 export function StageBoard({ projectId }: { projectId: string }) {
-  const { canEdit } = usePermissions()
+  const { canEdit } = usePermissions(projectId)
   const stagesQ = useStages(projectId)
   const attachmentsQ = useAttachments(projectId)
   const profileMap = useProfileMap()
@@ -152,7 +152,7 @@ export function StageBoard({ projectId }: { projectId: string }) {
         <div className="card grid place-items-center gap-3 p-10 text-center">
           <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-brand to-accent text-white shadow-lg shadow-brand/30"><Layers size={22} /></span>
           <p className="text-lg font-semibold">Nenhuma etapa ainda</p>
-          <p className="max-w-md text-sm text-slate-500">{canEdit ? 'Crie as etapas do projeto, como “Levantamento”, “Desenvolvimento do MVP” e “Testes”. Cada etapa é um card com tag de status, horas, explicação e imagens.' : 'A TI ainda não cadastrou as etapas deste projeto.'}</p>
+          <p className="max-w-md text-sm text-slate-500">{canEdit ? 'Crie as etapas do projeto, como “Levantamento”, “Desenvolvimento do MVP” e “Testes”. Cada etapa é um card com tag de status, horas, explicação e imagens.' : 'As etapas deste projeto ainda não foram cadastradas.'}</p>
           {canEdit && adding === null && <button className="btn-primary rounded-xl px-4 py-2.5" onClick={() => setAdding('')}><Plus size={16} />Criar primeira etapa</button>}
         </div>
       )}

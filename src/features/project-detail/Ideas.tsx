@@ -6,7 +6,7 @@ import { useIdeaMutations, useIdeas } from './api'
 
 export function Ideas({ projectId }: { projectId: string }) {
   const { profile } = useAuth()
-  const { canEdit } = usePermissions()
+  const { canEdit } = usePermissions(projectId)
   const { data, isLoading } = useIdeas(projectId)
   const { create, convert, remove } = useIdeaMutations(projectId, profile?.id)
   const [titulo, setTitulo] = useState('')

@@ -33,8 +33,12 @@ export interface Database {
         id: string; nome: string; descricao: string | null
         prioridade: Priority; situacao_atual: string | null
         data_inicio: string | null; prazo: string | null; tags: string[]; horas_previstas: number | null; notas: string | null; modo: ProjetoModo
-        created_at: string; updated_at: string
+        created_at: string; updated_at: string; area_id: string
       }, 'nome'>
+      areas: Table<{ id: string; nome: string; created_at: string }, 'id' | 'nome'>
+      acessos: Table<{
+        id: string; user_id: string; area_id: string | null; project_id: string | null; pode_editar: boolean; created_at: string
+      }, 'user_id'>
       project_stages: Table<{
         id: string; project_id: string; nome: string; posicao: number; status: EtapaStatus; descricao: string | null
         horas_previstas: number | null; horas_realizadas: number | null
@@ -109,6 +113,9 @@ export interface Database {
       }
     }
     Functions: {
+      pode_ver_projeto: { Args: { p_project: string }; Returns: boolean }
+      pode_editar_projeto: { Args: { p_project: string }; Returns: boolean }
+      pode_editar_area: { Args: { p_area: string }; Returns: boolean }
       convert_request_to_project: { Args: { p_request_id: string }; Returns: string }
       convert_request_to_stage: { Args: { p_request_id: string; p_project_id: string }; Returns: string }
       gerar_lembretes_prazo: { Args: Record<PropertyKey, never>; Returns: number }

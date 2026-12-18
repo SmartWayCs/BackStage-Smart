@@ -19,6 +19,9 @@ const TABLES: Record<string, string[]> = {
   activity_log: ['activity'],
   profiles: ['profiles'],
   cronograma_itens: ['cronograma'],
+  // Mudou o acesso de alguém: refaz tudo que depende de quem vê o quê.
+  areas: ['areas'],
+  acessos: ['acessos', 'projects', 'project', 'stages', 'stage-members', 'comments', 'attachments', 'ideas', 'activity', 'cronograma'],
 }
 
 /** Um canal Realtime; qualquer mudança invalida o cache e o TanStack Query refaz só o que está na tela. */

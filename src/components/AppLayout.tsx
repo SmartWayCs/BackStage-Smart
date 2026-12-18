@@ -5,13 +5,14 @@ import { CalendarDays, CalendarRange, ChevronDown, FileText, KeyRound, LogOut, M
 import clsx from 'clsx'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { usePermissions } from '@/hooks/usePermissions'
-import { APP_LABEL, escolherApp, useAppAtual, useMeusApps, type App } from '@/features/acessos/app-atual'
+import { nomeCargo } from '@/features/acessos/api'
+import { APP_LABEL, escolherApp, useAppAtual, useMeusApps, usePrecisaEscolherApp, type App } from '@/features/acessos/app-atual'
+import { EscolherApp } from '@/features/acessos/EscolherApp'
 import { useTheme } from '@/hooks/useTheme'
 import { useRealtimeSync } from '@/features/realtime/useRealtimeSync'
 import { useRequests } from '@/features/requests/api'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 
-const ROLE_LABEL = { ti: 'TI', supervisao: 'Supervisão', comercial: 'Comercial', admin: 'Admin' } as const
 
 // Botões da barra superior: texto claro sobre o vidro escuro
 const iconBtn = 'inline-flex items-center justify-center rounded-md px-2.5 py-2 text-white/80 transition duration-200 hover:bg-white/15 hover:text-white active:scale-95'
@@ -98,15 +99,16 @@ function MobileMenu({ open, onClose, isAdmin, gerencia, appTi, novos, children }
 
 export function AppLayout() {
   const { profile, signOut } = useAuth()
-  const { isAdmin, gerenciaUsuarios } = usePermissions()
+  const { isAdmin, ehTi, gerenciaUsuarios, cargos } = usePermissions()
   const app = useAppAtual()
   const { apps } = useMeusApps()
   const appTi = app === 'ti'
   const navigate = useNavigate()
-  const trocarApp = (a: App) => { escolherApp(a); navigate('/') }
+  const escolha = usePrecisaEscolherApp()
+  const trocarApp = (a: App) => { escolherApp(a, escolha.login); navigate('/') }
   const requests = useRequests()
   // TI: pedidos novos. Quem pediu: pedidos seus esperando resposta ou confirmação.
-  const canEdit = isAdmin
+  const canEdit = ehTi
   const novos = (requests.data ?? []).filter((r) => canEdit
     ? r.status === 'novo'
     : r.solicitante_id === profile?.id && (r.status === 'aguardando_info' || (r.status === 'resolvido' && !r.confirmado_em))).length
@@ -154,11 +156,11 @@ export function AppLayout() {
             {gerenciaUsuarios && <NavLink to="/admin/usuarios" className={link}>Usuários</NavLink>}
           </nav>
           <span className="hidden font-mono text-[11px] uppercase tracking-wider text-white/60 xl:inline">
-            {profile?.nome} · {profile && ROLE_LABEL[profile.role]}
+            {profile?.nome} · {cargos.map(nomeCargo).join(', ') || 'Sem cargo'}
           </span>
           <NotificationBell iconClass={iconBtn} />
           <MobileMenu open={menu} onClose={fecharMenu} isAdmin={isAdmin && appTi} gerencia={gerenciaUsuarios} appTi={appTi} novos={novos}>
-            <p className="px-3 pb-3 font-mono text-[11px] uppercase tracking-wider text-white/60">{profile?.nome} · {profile && ROLE_LABEL[profile.role]}</p>
+            <p className="px-3 pb-3 font-mono text-[11px] uppercase tracking-wider text-white/60">{profile?.nome} · {cargos.map(nomeCargo).join(', ') || 'Sem cargo'}</p>
             <div className="grid gap-0.5">
               <NavLink to="/trocar-senha" className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-base text-white/80 active:bg-white/10"><KeyRound size={17} />Minha senha</NavLink>
               <button className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-left text-base text-white/80 active:bg-white/10" onClick={signOut}><LogOut size={17} />Sair</button>
@@ -175,7 +177,7 @@ export function AppLayout() {
       <main className="mx-auto w-full max-w-[1600px] px-2 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pt-5 print:max-w-none print:p-0">
         {/* O conteúdo vive num painel claro por cima do fundo em degradê */}
         <div key={pathname} className="min-h-[calc(100dvh-6rem)] animate-fade-up rounded-2xl sm:rounded-3xl border border-white/30 print:min-h-0 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none bg-[#f7f5f1] p-3 shadow-2xl shadow-black/50 sm:p-8 dark:border-white/10 dark:bg-slate-950/95">
-          <Outlet />
+          {escolha.precisa ? <EscolherApp login={escolha.login} /> : <Outlet />}
         </div>
       </main>
     </div>

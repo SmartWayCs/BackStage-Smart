@@ -21,6 +21,7 @@ const TABLES: Record<string, string[]> = {
   cronograma_itens: ['cronograma'],
   // Mudou o acesso de alguém: refaz tudo que depende de quem vê o quê.
   areas: ['areas'],
+  cargos: ['cargos', 'acessos', 'projects', 'project', 'stages', 'stage-members', 'comments', 'attachments', 'ideas', 'activity', 'cronograma', 'requests'],
   acessos: ['acessos', 'projects', 'project', 'stages', 'stage-members', 'comments', 'attachments', 'ideas', 'activity', 'cronograma'],
 }
 

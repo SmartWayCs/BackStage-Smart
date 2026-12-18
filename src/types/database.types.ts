@@ -8,6 +8,7 @@ export type PedidoTipo = 'erro' | 'melhoria' | 'funcionalidade' | 'acesso' | 'du
 export type PedidoAfetados = 'so_eu' | 'setor' | 'varios_setores' | 'empresa'
 export type PedidoUrgencia = 'baixa' | 'media' | 'alta' | 'urgente'
 export type ProjetoModo = 'desenvolvimento' | 'manutencao'
+export type CargoNivel = 'membro' | 'supervisor'
 export type RiscoNivel = 'baixo' | 'medio' | 'alto'
 export type Priority = 'neutra' | 'baixa' | 'media' | 'alta' | 'urgente'
 /** A situação de uma tarefa do Cronograma usa os mesmos status da etapa. */
@@ -27,7 +28,7 @@ export interface Database {
     Tables: {
       profiles: Table<{
         id: string; nome: string; email: string; username: string; role: UserRole; must_change_password: boolean
-        avatar_url: string | null; created_at: string
+        avatar_url: string | null; created_at: string; administrador: boolean
       }, 'id' | 'nome' | 'email'>
       projects: Table<{
         id: string; nome: string; descricao: string | null
@@ -36,6 +37,7 @@ export interface Database {
         created_at: string; updated_at: string; area_id: string
       }, 'nome'>
       areas: Table<{ id: string; nome: string; created_at: string }, 'id' | 'nome'>
+      cargos: Table<{ user_id: string; area_id: string; nivel: CargoNivel; created_at: string }, 'user_id' | 'area_id' | 'nivel'>
       acessos: Table<{
         id: string; user_id: string; area_id: string | null; project_id: string | null; pode_editar: boolean; created_at: string
       }, 'user_id'>

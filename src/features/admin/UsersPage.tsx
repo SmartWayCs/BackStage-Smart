@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { Briefcase, Eye, FolderLock, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Users, Wrench } from 'lucide-react'
 import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
@@ -12,24 +12,19 @@ import { NewUserDialog } from './NewUserDialog'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { DeleteUserDialog } from './DeleteUserDialog'
 import { AcessosDialog } from './AcessosDialog'
-import { useAreas, useTodosAcessos } from '@/features/acessos/api'
+import { nomeCargo, useCargos, useTodosAcessos, type Cargo } from '@/features/acessos/api'
 import { usePermissions } from '@/hooks/usePermissions'
-import type { Profile, UserRole } from '@/types/database.types'
+import type { Profile } from '@/types/database.types'
 
 type Modal = { kind: 'acessos'; user: Profile } | { kind: 'new' } | { kind: 'edit'; user: Profile } | { kind: 'reset'; user: Profile } | { kind: 'delete'; user: Profile } | null
 
-const ROLE_META: Record<UserRole, { label: string; icon: typeof Eye; cls: string }> = {
-  admin: { label: 'Admin', icon: ShieldCheck, cls: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300' },
-  ti: { label: 'TI', icon: Wrench, cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300' },
-  comercial: { label: 'Comercial', icon: Briefcase, cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' },
-  supervisao: { label: 'Supervisão', icon: Eye, cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
-}
+type Filtro = 'todos' | 'ti' | 'comercial' | 'admin'
 
 export function UsersPage() {
   const { profile: me } = useAuth()
   const [modal, setModal] = useState<Modal>(null)
   const [q, setQ] = useState('')
-  const [role, setRole] = useState<UserRole | 'todos'>('todos')
+  const [role, setRole] = useState<Filtro>('todos')
 
   const users = useQuery({
     queryKey: ['profiles'],
@@ -40,37 +35,33 @@ export function UsersPage() {
     },
   })
 
-  const { isAdmin } = usePermissions()
-  // A supervisão gerencia só os usuários do Comercial.
-  const all = (users.data ?? []).filter((u) => isAdmin || u.role === 'comercial')
+  const { isAdmin, gerenciaUsuarios } = usePermissions()
+  const cargosQ = useCargos()
+  const cargosDe = (id: string): Cargo[] => (cargosQ.data ?? []).filter((c) => c.user_id === id)
+  // O Supervisor Comercial gerencia só quem tem apenas cargos do Comercial (e não é administrador).
+  const all = (users.data ?? []).filter((u) => isAdmin || (!u.administrador && cargosDe(u.id).length > 0 && cargosDe(u.id).every((c) => c.area_id === 'comercial')))
   const acessos = useTodosAcessos(isAdmin)
-  const areas = useAreas()
-  /** Resumo do que a pessoa vê, para o card: "TI (ver) · Comercial (editar) · 2 projetos". */
-  const resumoAcessos = (u: Profile) => {
-    const meus = (acessos.data ?? []).filter((a) => a.user_id === u.id)
-    const proprio = u.role === 'ti' ? ['TI (editar)'] : u.role === 'comercial' ? ['Comercial (editar)'] : []
-    if (!meus.length && !proprio.length) return null
-    const partes = [...proprio, ...meus.filter((a) => a.area_id).map((a) => `${areas.data?.find((x) => x.id === a.area_id)?.nome ?? a.area_id} (${a.pode_editar ? 'editar' : 'ver'})`)
-    ]
-    const avulsos = meus.filter((a) => a.project_id).length
-    if (avulsos) partes.push(`${avulsos} projeto${avulsos > 1 ? 's' : ''}`)
-    return partes.join(' · ')
-  }
-  const count = (r: UserRole) => all.filter((u) => u.role === r).length
+  const avulsosDe = (id: string) => (acessos.data ?? []).filter((a) => a.user_id === id && a.project_id).length
+  const daArea = (u: Profile, area: string) => cargosDe(u.id).some((c) => c.area_id === area)
+  const passa = (u: Profile, f: Filtro) => f === 'todos' || (f === 'admin' ? u.administrador : daArea(u, f))
+  const count = (f: Filtro) => all.filter((u) => passa(u, f)).length
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase()
     return all.filter((u) =>
-      (role === 'todos' || u.role === role) &&
+      passa(u, role) &&
       (!term || [u.nome, u.username, u.email].some((v) => v.toLowerCase().includes(term))))
-  }, [all, q, role])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, q, role, cargosQ.data])
 
-  const tabs: { value: UserRole | 'todos'; label: string; n: number }[] = [
+  const tabs: { value: Filtro; label: string; n: number }[] = [
     { value: 'todos', label: 'Todos', n: all.length },
     { value: 'ti', label: 'TI', n: count('ti') },
     { value: 'comercial', label: 'Comercial', n: count('comercial') },
-    { value: 'supervisao', label: 'Supervisão', n: count('supervisao') },
+    ...(isAdmin ? [{ value: 'admin' as const, label: 'Administradores', n: count('admin') }] : []),
   ]
+
+  if (!gerenciaUsuarios) return <Navigate to="/" replace />
 
   return (
     <section className="space-y-6">
@@ -86,9 +77,9 @@ export function UsersPage() {
       {all.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile icon={Users} label="Usuários" value={all.length} delay={0} />
-          <StatTile icon={Wrench} label="TI" value={count('ti')} delay={120} />
-          <StatTile icon={Briefcase} label="Comercial" value={count('comercial')} tone="violet" delay={150} />
-          <StatTile icon={Eye} label="Supervisão" value={count('supervisao')} tone="green" delay={180} />
+          <StatTile icon={Wrench} label="Cargos na TI" value={count('ti')} delay={120} />
+          <StatTile icon={Briefcase} label="Cargos no Comercial" value={count('comercial')} tone="violet" delay={150} />
+          <StatTile icon={ShieldCheck} label="Administradores" value={count('admin')} tone="green" delay={180} />
         </div>
       )}
 
@@ -113,8 +104,8 @@ export function UsersPage() {
       {users.data && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((u, i) => {
-            const meta = ROLE_META[u.role]
-            const RoleIcon = meta.icon
+            const cs = cargosDe(u.id)
+            const avulsos = avulsosDe(u.id)
             return (
               <article key={u.id} className="card card-hover animate-fade-up flex flex-col gap-4 p-5" style={{ animationDelay: `${Math.min(i, 12) * 50}ms` }}>
                 <div className="flex items-start gap-3">
@@ -125,17 +116,21 @@ export function UsersPage() {
                     </h3>
                     <p className="truncate font-mono text-xs text-slate-500">@{u.username}</p>
                   </div>
-                  <span className={clsx('inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium', meta.cls)}><RoleIcon size={12} />{meta.label}</span>
+                  {u.administrador && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-800 dark:bg-violet-950/50 dark:text-violet-300"><ShieldCheck size={12} />Admin</span>}
                 </div>
 
                 <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><Mail size={14} className="shrink-0 text-slate-400" /><span className="truncate">{u.email}</span></p>
 
-                {(() => {
-                  const resumo = resumoAcessos(u)
-                  return resumo
-                    ? <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><FolderLock size={14} className="shrink-0 text-slate-400" /><span className="truncate">{resumo}</span></p>
-                    : isAdmin && acessos.data && <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><FolderLock size={12} />Sem acesso a projetos</p>
-                })()}
+                <div className="flex flex-wrap gap-1.5">
+                  {cs.map((c) => (
+                    <span key={`${c.area_id}-${c.nivel}`} className={clsx('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium',
+                      c.area_id === 'ti' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300')}>
+                      {c.nivel === 'supervisor' ? <Eye size={12} /> : c.area_id === 'ti' ? <Wrench size={12} /> : <Briefcase size={12} />}{nomeCargo(c)}
+                    </span>
+                  ))}
+                  {!cs.length && cargosQ.data && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><FolderLock size={12} />Sem cargo</span>}
+                  {avulsos > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300"><FolderLock size={12} />{avulsos} projeto{avulsos > 1 ? 's' : ''} avulso{avulsos > 1 ? 's' : ''}</span>}
+                </div>
 
                 {u.must_change_password && (
                   <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
@@ -145,7 +140,7 @@ export function UsersPage() {
 
                 <div className="mt-auto flex gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                   <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'edit', user: u })}><Pencil size={14} />Editar</button>
-                  {isAdmin && <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'acessos', user: u })}><FolderLock size={14} />Acessos</button>}
+                  {isAdmin && <button className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700" onClick={() => setModal({ kind: 'acessos', user: u })}><FolderLock size={14} />Projetos avulsos</button>}
                   {u.id === me?.id
                     ? <Link to="/trocar-senha" className="btn-ghost flex-1 rounded-lg border border-slate-200 dark:border-slate-700"><KeyRound size={14} />Alterar minha senha</Link>
                     : <>

@@ -17,11 +17,43 @@
   }
 }
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition duration-200 active:scale-95 disabled:opacity-50; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition duration-200 active:scale-95 disabled:opacity-50; }
   .btn-primary { @apply btn bg-brand text-white hover:-translate-y-px hover:bg-brand-dark hover:shadow-lg hover:shadow-brand/30; }
   .btn-ghost { @apply btn text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800; }
-  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-brand sm:text-sm focus:ring-1 focus:ring-brand dark:border-slate-700 dark:bg-slate-900; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-brand sm:text-sm focus:ring-1 focus:ring-brand dark:border-slate-700 dark:bg-slate-900; }
   .card { @apply rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900; }
+}
+
+/* ---------- listas de seleção (<select>) ----------
+   A lista que abre é desenhada pelo navegador. Onde dá para estilizar (Chrome e Edge 135+) ela segue o visual do app;
+   nos outros navegadores continua a lista padrão do sistema. */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select !important; }
+  select { cursor: pointer; min-height: 0; }
+  select:disabled { cursor: not-allowed; opacity: .6; }
+  /* a setinha é fundo do campo: assim um nome comprido é cortado antes dela, sem passar por baixo */
+  select.input { display: inline-block; align-content: center; max-width: 100%; padding-right: 2.25rem; white-space: nowrap;
+    overflow: clip; overflow-clip-margin: content-box;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right .75rem center; background-size: 1rem; }
+  select.input.w-auto { max-width: min(18rem, 100%); }
+  select::picker-icon { display: none; }
+  select::picker(select) {
+    margin-block: .375rem; padding: .25rem; min-width: anchor-size(width); max-width: min(24rem, calc(100vw - 1rem));
+    max-height: min(20rem, 44dvh); overflow-y: auto; scrollbar-width: thin;
+    border: 1px solid #e2e8f0; border-radius: .75rem; background: #fff; color: #334155;
+    font-size: .875rem; line-height: 1.25rem; font-weight: 400; box-shadow: 0 12px 28px -6px rgba(15,23,42,.25);
+  }
+  .dark select::picker(select) { border-color: #334155; background: #0f172a; color: #e2e8f0; }
+  select option { display: flex; align-items: center; gap: .5rem; min-height: 0; padding: .5rem .75rem; border-radius: .5rem; white-space: normal; outline: none; }
+  select option:hover, select option:focus-visible { background: #f1f5f9; }
+  .dark select option:hover, .dark select option:focus-visible { background: #1e293b; }
+  select option:checked { background: rgba(37,99,235,.1); color: #1d4ed8; font-weight: 500; }
+  select option:checked:is(:hover, :focus-visible) { background: rgba(37,99,235,.18); }
+  .dark select option:checked { background: rgba(37,99,235,.28); color: #93c5fd; }
+  .dark select option:checked:is(:hover, :focus-visible) { background: rgba(37,99,235,.42); }
+  select option:disabled { background: transparent; color: #94a3b8; cursor: default; }
+  select option::checkmark { content: '✓'; order: 1; margin-left: auto; }
 }
 
 /* Tokens dos gráficos (paleta categórica validada, slot 1) */

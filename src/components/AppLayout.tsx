@@ -5,7 +5,6 @@ import { CalendarDays, CalendarRange, ChevronDown, FileText, KeyRound, LogOut, M
 import clsx from 'clsx'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { usePermissions } from '@/hooks/usePermissions'
-import { nomeCargo } from '@/features/acessos/api'
 import { APP_LABEL, escolherApp, useAppAtual, useMeusApps, usePrecisaEscolherApp, type App } from '@/features/acessos/app-atual'
 import { EscolherApp } from '@/features/acessos/EscolherApp'
 import { useTheme } from '@/hooks/useTheme'
@@ -99,7 +98,7 @@ function MobileMenu({ open, onClose, isAdmin, gerencia, appTi, novos, children }
 
 export function AppLayout() {
   const { profile, signOut } = useAuth()
-  const { isAdmin, ehTi, gerenciaUsuarios, cargos } = usePermissions()
+  const { isAdmin, ehTi, gerenciaUsuarios } = usePermissions()
   const app = useAppAtual()
   const { apps } = useMeusApps()
   const appTi = app === 'ti'
@@ -156,11 +155,11 @@ export function AppLayout() {
             {gerenciaUsuarios && <NavLink to="/admin/usuarios" className={link}>Usuários</NavLink>}
           </nav>
           <span className="hidden font-mono text-[11px] uppercase tracking-wider text-white/60 xl:inline">
-            {profile?.nome} · {cargos.map(nomeCargo).join(', ') || 'Sem cargo'}
+            {profile?.nome}
           </span>
           <NotificationBell iconClass={iconBtn} />
           <MobileMenu open={menu} onClose={fecharMenu} isAdmin={isAdmin && appTi} gerencia={gerenciaUsuarios} appTi={appTi} novos={novos}>
-            <p className="px-3 pb-3 font-mono text-[11px] uppercase tracking-wider text-white/60">{profile?.nome} · {cargos.map(nomeCargo).join(', ') || 'Sem cargo'}</p>
+            <p className="px-3 pb-3 font-mono text-[11px] uppercase tracking-wider text-white/60">{profile?.nome}</p>
             <div className="grid gap-0.5">
               <NavLink to="/trocar-senha" className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-base text-white/80 active:bg-white/10"><KeyRound size={17} />Minha senha</NavLink>
               <button className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-left text-base text-white/80 active:bg-white/10" onClick={signOut}><LogOut size={17} />Sair</button>
